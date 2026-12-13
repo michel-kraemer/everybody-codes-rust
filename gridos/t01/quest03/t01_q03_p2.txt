@@ -1,0 +1,109 @@
+var A: "#=~";
+var B: "#~_";
+var C: "#~_";
+var D: "#~_";
+
+up W;
+
+loop {
+  match A {
+    "#" => {
+      print "#";
+    }
+
+    "=" => {
+      print "~";
+    }
+
+    "_" => {
+      left A;
+      left W;
+      loop {
+        match A {
+          "!" => {
+            left A;
+            left W;
+          }
+
+          "_" => {
+            break;
+          }
+        }
+      }
+      right A;
+      right W;
+      up A;
+      down W;
+      break;
+    }
+  }
+
+  right A;
+}
+
+up B;
+up C;
+left B;
+right C;
+left W;
+print "_";
+
+loop {
+  print "_";
+
+  match BAC {
+    "~~~" => {
+      left W;
+      print "~";
+    }
+
+    "**_" => {
+      loop {
+        match A {
+          "!" => {
+            left A;
+            left B;
+            left C;
+            left W;
+          }
+
+          "_" => {
+            break;
+          }
+        }
+      }
+      break;
+    }
+  }
+
+  right A;
+  right B;
+  right C;
+}
+
+down B;
+down C;
+right A;
+right B;
+right C;
+down W;
+
+loop {
+  print "_";
+
+  match BDCA {
+    "~~~*" => {
+      left W;
+      print "~";
+    }
+
+    "***_" => {
+      break;
+    }
+  }
+
+  right A;
+  right B;
+  right C;
+  right D;
+}

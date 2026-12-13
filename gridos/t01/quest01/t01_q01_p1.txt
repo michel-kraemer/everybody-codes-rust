@@ -1,0 +1,18 @@
+var A: "ABC_";
+
+loop {
+  match A {
+    "B" => {
+      print "P";
+    }
+    "C" => {
+      print "PPP";
+    }
+    "_" => {
+      break;
+    }
+  }
+
+  clear A;
+  right A;
+}

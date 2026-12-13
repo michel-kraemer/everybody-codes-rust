@@ -1,0 +1,57 @@
+var A: "ABCD_";
+var B: "ABCD_";
+
+down B;
+
+loop {
+  match AB {
+    "B_" => {
+      print "P";
+    }
+
+    "AA" => {
+      print "PP";
+    }
+    
+    "C_" | "AB" | "BA" => {
+      print "PPP";
+    }
+
+    "BB" => {
+      print "PPPP";
+    }
+
+    "D_" | "AC" | "CA" => {
+      print "PPPPP";
+    }
+
+    "BC" | "CB" => {
+      print "PPPPPP";
+    }
+
+    "AD" | "DA" => {
+      print "PPPPPPP";
+    }
+
+    "BD" | "CC" | "DB" => {
+      print "PPPPPPPP";
+    }
+
+    "CD" | "DC" => {
+      print "PPPPPPPPPP";
+    }
+
+    "DD" => {
+      print "PPPPPPPPPPPP";
+    }
+
+    "__" => {
+      break;
+    }
+  }
+
+  clear A;
+  clear B;
+  right A;
+  right B;
+}

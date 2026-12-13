@@ -1,0 +1,37 @@
+var A: "AB_";
+var B: "AB_";
+
+right B;
+
+loop {
+  match AB {
+    "AA" | "BB" => {
+      print "@";
+    }
+
+    "!_" => {
+      loop {
+        match A {
+          "!" => {
+            clear A;
+            left A;
+            left B;
+          }
+
+          "_" => {
+            down A;
+            down B;
+            break;
+          }
+        }
+      }
+    }
+
+    "__" => {
+      break;
+    }
+  }
+
+  right A;
+  right B;
+}

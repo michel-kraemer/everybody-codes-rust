@@ -1,0 +1,67 @@
+var A: "#=~";
+var B: "#~_";
+var C: "#~";
+
+up W;
+
+loop {
+  match A {
+    "#" => {
+      print "#";
+    }
+
+    "=" => {
+      print "~";
+    }
+
+    "_" => {
+      left A;
+      left W;
+      loop {
+        match A {
+          "!" => {
+            left A;
+            left W;
+          }
+
+          "_" => {
+            break;
+          }
+        }
+      }
+      right A;
+      right W;
+      up A;
+      down W;
+      break;
+    }
+  }
+
+  right A;
+}
+
+up B;
+up C;
+left B;
+right C;
+left W;
+print "_";
+
+loop {
+  print "_";
+
+  match BAC {
+    "~~~" => {
+      left W;
+      print "~";
+    }
+
+    "**_" => {
+      break;
+    }
+  }
+
+  right A;
+  right B;
+  right C;
+}
