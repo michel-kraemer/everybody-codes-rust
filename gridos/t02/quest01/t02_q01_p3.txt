@@ -1,0 +1,282 @@
+var A: "#";
+var B: "#";
+
+loop {
+  match B {
+    "#" => {
+      down B;
+    }
+    "_" => {
+      up B;
+      break;
+    }
+  }
+}
+
+loop {
+  write B "_";
+  left B;
+  match A {
+    "_" => {
+      write A "#";
+      left A;
+      break;
+    }
+  }
+  write B "#";
+  left B;
+  down A;
+  up B;
+}
+
+# horizontal ribbon
+loop {
+  match A {
+    "#" => {
+      write A "@";
+    }
+    "_" => {
+      break;
+    }
+  }
+}
+
+# rewind A to left
+left A;
+loop {
+  match A {
+    "!" => {
+      left A;
+    }
+    "_" => {
+      right A;
+      break;
+    }
+  }
+}
+
+# rewind A and B to top
+loop {
+  match A {
+    "!" => {
+      up A;
+      up B;
+    }
+    "_" => {
+      down A;
+      down B;
+      break;
+    }
+  }
+}
+
+# move B to right
+loop {
+  match B {
+    "!" => {
+      right B;
+    }
+    "_" => {
+      left B;
+      break;
+    }
+  }
+}
+
+# look for middle
+loop {
+  write B "_";
+  left B;
+  match A {
+    "_" => {
+      write A "#";
+      left A;
+      break;
+    }
+  }
+  write B "#";
+  left B;
+  right A;
+  left B;
+}
+
+# vertical ribbon
+loop {
+  match A {
+    "#" | "@" => {
+      write A "@";
+      left A;
+      down A;
+    }
+    "_" => {
+      break;
+    }
+  }
+}
+
+# rewind A to top
+up A;
+loop {
+  match A {
+    "!" => {
+      up A;
+    }
+    "_" => {
+      down A;
+      break;
+    }
+  }
+}
+
+# rewind A to left
+loop {
+  match A {
+    "!" => {
+      left A;
+    }
+    "_" => {
+      right A;
+      break;
+    }
+  }
+}
+
+# diagonal 1
+loop {
+  match A {
+    "#" | "@" => {
+      write A "@";
+      down A;
+    }
+    "_" => {
+      up A;
+      left A;
+      break;
+    }
+  }
+}
+
+# rewind A to top
+loop {
+  match A {
+    "!" => {
+      up A;
+    }
+    "_" => {
+      down A;
+      break;
+    }
+  }
+}
+
+# move A to right
+loop {
+  match A {
+    "!" => {
+      right A;
+    }
+    "_" => {
+      left A;
+      break;
+    }
+  }
+}
+
+# diagonal 2
+loop {
+  match A {
+    "#" | "@" => {
+      write A "@";
+      left A;
+      left A;
+      down A;
+    }
+    "_" => {
+      up A;
+      right A;
+      break;
+    }
+  }
+}
+
+# move A to bottom
+loop {
+  match A {
+    "!" => {
+      down A;
+    }
+    "_" => {
+      up A;
+      break;
+    }
+  }
+}
+
+# move A to left
+loop {
+  match A {
+    "!" => {
+      left A;
+    }
+    "_" => {
+      right A;
+      break;
+    }
+  }
+}
+
+# diagonal 3
+loop {
+  match A {
+    "#" | "@" => {
+      write A "@";
+      up A;
+    }
+    "_" => {
+      down A;
+      left A;
+      break;
+    }
+  }
+}
+
+# move A to bottom
+loop {
+  match A {
+    "!" => {
+      down A;
+    }
+    "_" => {
+      up A;
+      break;
+    }
+  }
+}
+
+# move A to right
+loop {
+  match A {
+    "!" => {
+      right A;
+    }
+    "_" => {
+      left A;
+      break;
+    }
+  }
+}
+
+# diagonal 4
+loop {
+  match A {
+    "#" | "@" => {
+      write A "@";
+      left A;
+      left A;
+      up A;
+    }
+    "_" => {
+      break;
+    }
+  }
+}

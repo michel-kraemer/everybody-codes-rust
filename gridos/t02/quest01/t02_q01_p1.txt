@@ -1,0 +1,41 @@
+var A: "#";
+var B: "#";
+
+loop {
+  match B {
+    "#" => {
+      down B;
+    }
+    "_" => {
+      up B;
+      break;
+    }
+  }
+}
+
+loop {
+  write B "_";
+  left B;
+  match A {
+    "_" => {
+      write A "#";
+      left A;
+      break;
+    }
+  }
+  write B "#";
+  left B;
+  down A;
+  up B;
+}
+
+loop {
+  match A {
+    "#" => {
+      write A "@";
+    }
+    "_" => {
+      break;
+    }
+  }
+}
