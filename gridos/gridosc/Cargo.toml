@@ -1,0 +1,12 @@
+[package]
+name = "gridosc"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+anyhow = "1.0.105"
+ariadne = "0.6.0"
+chumsky = { version = "0.14.2", features = ["regex"] }
+clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
+itertools = "0.15.0"
