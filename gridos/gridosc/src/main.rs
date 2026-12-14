@@ -21,8 +21,8 @@ mod parse;
 struct Cli {
     path: String,
 
-    #[arg(long, short = 'O')]
-    optimize: bool,
+    #[arg(long, short = 'O', value_name = "LEVEL", value_parser = clap::value_parser!(u16).range(1..=2))]
+    optimize: Option<u16>,
 }
 
 fn main() -> Result<()> {
@@ -33,8 +33,8 @@ fn main() -> Result<()> {
     match parser().parse(&input).into_result() {
         Ok(ast) => {
             let (vars, mut intermediate) = to_intermediate(&ast)?;
-            if cli.optimize {
-                intermediate = optimize_intermediate(intermediate)?;
+            if let Some(level) = cli.optimize {
+                intermediate = optimize_intermediate(intermediate, level)?;
             }
             let result = codegen(vars, intermediate)?;
             print!("{result}");

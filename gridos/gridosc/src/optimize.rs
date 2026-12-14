@@ -90,7 +90,7 @@ fn merge(from: Statement, into: &mut Statement) {
     merge_move(from.r#move, &mut into.r#move);
 }
 
-pub fn optimize_intermediate(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
+fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
     let mut state_counts_map: HashMap<&str, usize> = HashMap::new();
     let mut predecessors_map: HashMap<&str, Vec<usize>> = HashMap::new();
 
@@ -181,4 +181,51 @@ pub fn optimize_intermediate(mut statements: Vec<Statement>) -> Result<Vec<State
         .rev()
         .map(|i| std::mem::replace(&mut statements[i], EMTPY.clone()))
         .collect())
+}
+
+fn rename_states(statements: &mut [Statement]) {
+    // collect all state names
+    let mut names: HashMap<String, usize> = HashMap::new();
+    for s in statements.iter() {
+        if s.state == "START" {
+            continue;
+        }
+        if !names.contains_key(&s.state) {
+            let l = names.len();
+            names.insert(s.state.clone(), l);
+        }
+    }
+
+    let digits = if names.is_empty() {
+        1
+    } else {
+        names.len().ilog10() as usize + 1
+    };
+
+    // rename states
+    for s in statements.iter_mut() {
+        if s.state != "START" {
+            s.state = format!("{:0>p$}", names[s.state.as_str()], p = digits);
+        }
+        if s.next_state != "STOP" {
+            s.next_state = format!("{:0>p$}", names[s.next_state.as_str()], p = digits);
+        }
+    }
+}
+
+fn remove_comments(statements: &mut [Statement]) {
+    for s in statements {
+        s.comment = "".to_string();
+    }
+}
+
+pub fn optimize_intermediate(mut statements: Vec<Statement>, level: u16) -> Result<Vec<Statement>> {
+    if level > 0 {
+        statements = merge_states(statements)?;
+        rename_states(&mut statements);
+    }
+    if level > 1 {
+        remove_comments(&mut statements);
+    }
+    Ok(statements)
 }

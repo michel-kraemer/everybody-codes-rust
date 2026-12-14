@@ -18,13 +18,17 @@ pub fn codegen(vars: HashMap<char, Var<'_>>, statements: Vec<Statement>) -> Resu
     for s in statements {
         writeln!(
             result,
-            "{} {} {} {} {} // {}",
+            "{} {} {} {} {}{}",
             s.state,
             s.read.as_ref().unwrap_or(&mask),
             s.next_state,
             s.write.as_ref().unwrap_or(&mask),
             s.r#move.as_ref().unwrap_or(&stay_mask),
-            s.comment
+            if s.comment.is_empty() {
+                s.comment
+            } else {
+                format!(" // {}", s.comment)
+            }
         )?;
     }
 
