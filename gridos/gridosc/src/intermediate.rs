@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::parse::{Instruction, Var};
 
+#[derive(Clone)]
 pub struct Statement {
     pub state: String,
     pub read: Option<String>,

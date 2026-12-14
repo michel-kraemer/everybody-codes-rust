@@ -1,0 +1,184 @@
+use std::collections::{HashMap, VecDeque};
+
+use anyhow::{Result, bail};
+
+use crate::intermediate::Statement;
+
+fn can_merge_write(
+    from: &Option<String>,
+    into_write: &Option<String>,
+    into_move: &Option<String>,
+) -> bool {
+    match (from, into_write) {
+        (Some(from), Some(into)) => {
+            from.chars()
+                .zip(into.chars())
+                .enumerate()
+                .all(|(i, (a, b))| {
+                    (a == '*' || b == '*')
+                        // only if we didn't move the head at position i
+                        && into_move
+                            .as_ref()
+                            .is_none_or(|m| m.chars().nth(i).unwrap() == 'S')
+                })
+        }
+        (Some(from), None) => match into_move {
+            // only if we didn't move the head at position i
+            Some(im) => from
+                .chars()
+                .zip(im.chars())
+                .all(|(c, m)| c == '*' || m == 'S'),
+            None => true,
+        },
+        _ => true,
+    }
+}
+
+fn merge_write(from: Option<String>, into: &mut Option<String>) {
+    match (from, into.as_mut()) {
+        (None, _) => {}
+        (Some(from), None) => *into = Some(from),
+        (Some(from), Some(into)) => {
+            *into = from
+                .chars()
+                .zip(into.chars())
+                .map(|(a, b)| if a == '*' { b } else { a })
+                .collect();
+        }
+    }
+}
+
+fn can_merge_move(from: &Option<String>, into: &Option<String>) -> bool {
+    match (from, into) {
+        (Some(from), Some(into)) => from
+            .chars()
+            .zip(into.chars())
+            .all(|(a, b)| a == 'S' || b == 'S'),
+        _ => true,
+    }
+}
+
+fn merge_move(from: Option<String>, into: &mut Option<String>) {
+    match (from, into.as_mut()) {
+        (None, _) => {}
+        (Some(from), None) => *into = Some(from),
+        (Some(from), Some(into)) => {
+            *into = from
+                .chars()
+                .zip(into.chars())
+                .map(|(a, b)| if a == 'S' { b } else { a })
+                .collect();
+        }
+    }
+}
+
+fn can_merge(from: &Statement, into: &Statement) -> bool {
+    if from.read.is_some() {
+        // TODO we can merge if `into` is the only statement in its state and
+        // its `read` is `None` or if it equals `from.read`
+        return false;
+    }
+    can_merge_write(&from.write, &into.write, &into.r#move)
+        && can_merge_move(&from.r#move, &into.r#move)
+}
+
+fn merge(from: Statement, into: &mut Statement) {
+    into.next_state = from.next_state;
+    into.comment.push_str("; ");
+    into.comment.push_str(&from.comment);
+    merge_write(from.write, &mut into.write);
+    merge_move(from.r#move, &mut into.r#move);
+}
+
+pub fn optimize_intermediate(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
+    let mut state_counts_map: HashMap<&str, usize> = HashMap::new();
+    let mut predecessors_map: HashMap<&str, Vec<usize>> = HashMap::new();
+
+    for (i, s) in statements.iter().enumerate() {
+        *state_counts_map.entry(&s.state).or_default() += 1;
+        predecessors_map.entry(&s.next_state).or_default().push(i);
+    }
+
+    let mut state_counts = vec![0; statements.len()];
+    let mut predecessors = vec![Vec::new(); statements.len()];
+    for (i, s) in statements.iter().enumerate() {
+        state_counts[i] = *state_counts_map.get(s.state.as_str()).unwrap();
+        predecessors[i] = predecessors_map
+            .get(s.state.as_str())
+            .cloned()
+            .unwrap_or_default();
+    }
+
+    let Some(stop_predecessors) = predecessors_map.get(&"STOP") else {
+        bail!("Program does not contain a transition to the STOP state");
+    };
+    let mut queue = VecDeque::new();
+    for &i in stop_predecessors {
+        queue.push_back(i);
+    }
+
+    drop(state_counts_map);
+    drop(predecessors_map);
+
+    const EMTPY: Statement = Statement {
+        state: String::new(),
+        read: None,
+        next_state: String::new(),
+        write: None,
+        r#move: None,
+        comment: String::new(),
+    };
+
+    let mut result = Vec::new();
+    let mut seen = vec![false; statements.len()];
+    while let Some(i) = queue.pop_front() {
+        if seen[i] {
+            continue;
+        }
+        seen[i] = true;
+
+        if state_counts[i] != 1 {
+            // we can only merge statements which are the only ones in their
+            // state
+            result.push(i);
+            for &p in &predecessors[i] {
+                if !seen[p] {
+                    queue.push_back(p);
+                }
+            }
+        } else if predecessors[i].is_empty() {
+            // Statement does not have predecessors. We must keep it.
+            result.push(i);
+        } else {
+            if predecessors[i]
+                .iter()
+                .all(|p| !seen[*p] && can_merge(&statements[i], &statements[*p]))
+            {
+                // None of this statement's predecessors has been seen yet and
+                // we can merge it into all of them. Do it now and enqueue the
+                // new statements.
+                let s = std::mem::replace(&mut statements[i], EMTPY.clone());
+                for &p in &predecessors[i] {
+                    // println!("CAN MERGE {} into {}", i, p);
+                    merge(s.clone(), &mut statements[p]);
+                    queue.push_back(p);
+                }
+            } else {
+                // Statement cannot be merged into all predecessors. Keep it
+                // unchanged and then continue with predecessors.
+                result.push(i);
+                for &p in &predecessors[i] {
+                    if !seen[p] {
+                        queue.push_back(p);
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(result
+        .into_iter()
+        .rev()
+        .map(|i| std::mem::replace(&mut statements[i], EMTPY.clone()))
+        .collect())
+}

@@ -8,15 +8,21 @@ use chumsky::{
 };
 use clap::Parser as _;
 
-use crate::{codegen::codegen, intermediate::to_intermediate, parse::parser};
+use crate::{
+    codegen::codegen, intermediate::to_intermediate, optimize::optimize_intermediate, parse::parser,
+};
 
 mod codegen;
 mod intermediate;
+mod optimize;
 mod parse;
 
 #[derive(clap::Parser)]
 struct Cli {
     path: String,
+
+    #[arg(long, short = 'O')]
+    optimize: bool,
 }
 
 fn main() -> Result<()> {
@@ -26,7 +32,10 @@ fn main() -> Result<()> {
 
     match parser().parse(&input).into_result() {
         Ok(ast) => {
-            let (vars, intermediate) = to_intermediate(&ast)?;
+            let (vars, mut intermediate) = to_intermediate(&ast)?;
+            if cli.optimize {
+                intermediate = optimize_intermediate(intermediate)?;
+            }
             let result = codegen(vars, intermediate)?;
             print!("{result}");
         }
