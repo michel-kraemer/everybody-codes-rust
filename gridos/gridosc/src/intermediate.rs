@@ -1,0 +1,336 @@
+use anyhow::{Result, bail};
+use itertools::Itertools as _;
+use std::collections::{HashMap, HashSet};
+
+use crate::parse::{Instruction, Var};
+
+pub struct Statement {
+    pub state: String,
+    pub read: Option<String>,
+    pub next_state: String,
+    pub write: Option<String>,
+    pub r#move: Option<String>,
+    pub comment: String,
+}
+
+fn collect_vars<'a>(ast: &'a [Instruction], vars: &mut HashMap<char, Var<'a>>) -> Result<()> {
+    for i in ast {
+        match i {
+            Instruction::Comment => {}
+            Instruction::Var { var, values } => {
+                if vars.contains_key(var) {
+                    bail!("Duplicate variable: {var}");
+                }
+                let index = vars.len();
+                vars.insert(*var, Var { index, values });
+            }
+            Instruction::Left { .. } => {}
+            Instruction::Right { .. } => {}
+            Instruction::Up { .. } => {}
+            Instruction::Down { .. } => {}
+            Instruction::Break => {}
+            Instruction::Clear { .. } => {}
+            Instruction::Put { .. } => {}
+            Instruction::Print { .. } => {}
+            Instruction::Loop { instructions } => collect_vars(instructions, vars)?,
+            Instruction::Match { arms, .. } => {
+                for a in arms {
+                    collect_vars(&a.instructions, vars)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn make_ip(ip: &[usize], i: usize) -> String {
+    let mut result = "IP".to_string();
+    for j in ip {
+        result.push_str(&format!("_{j}"));
+    }
+    result.push_str(&format!("_{i}"));
+    result
+}
+
+fn move_mask(var: char, dir: char, vars: &HashMap<char, Var<'_>>) -> String {
+    let mut result = vec!['S'; vars.len()];
+    result[vars[&var].index] = dir;
+    result.into_iter().collect()
+}
+
+fn write_mask(var: char, c: char, vars: &HashMap<char, Var<'_>>) -> String {
+    let mut result = vec!['*'; vars.len()];
+    result[vars[&var].index] = c;
+    result.into_iter().collect()
+}
+
+fn match_mask_matches(prev_mask: &str, mask: &str) -> bool {
+    for (a, b) in prev_mask.chars().zip(mask.chars()) {
+        if a == '*' {
+            continue;
+        }
+        if a == '!' && b != '_' {
+            continue;
+        }
+        if a != b {
+            return false;
+        }
+    }
+    true
+}
+
+fn eval<'a>(
+    ast: &[Instruction],
+    ip: &mut Vec<usize>,
+    vars: &HashMap<char, Var<'a>>,
+    next_ip: Option<String>,
+    loop_end_ip: &mut Vec<String>,
+) -> Result<Vec<Statement>> {
+    let mut result = Vec::new();
+
+    let mut i = 0;
+    for instr in ast {
+        match instr {
+            Instruction::Comment => {}
+            Instruction::Var { .. } => {}
+
+            Instruction::Left { var } => {
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state: make_ip(ip, i + 1),
+                    write: None,
+                    r#move: Some(move_mask(*var, 'L', vars)),
+                    comment: format!("left {var}"),
+                });
+                i += 1;
+            }
+            Instruction::Right { var } => {
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state: make_ip(ip, i + 1),
+                    write: None,
+                    r#move: Some(move_mask(*var, 'R', vars)),
+                    comment: format!("right {var}"),
+                });
+                i += 1;
+            }
+            Instruction::Up { var } => {
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state: make_ip(ip, i + 1),
+                    write: None,
+                    r#move: Some(move_mask(*var, 'U', vars)),
+                    comment: format!("up {var}"),
+                });
+                i += 1;
+            }
+            Instruction::Down { var } => {
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state: make_ip(ip, i + 1),
+                    write: None,
+                    r#move: Some(move_mask(*var, 'D', vars)),
+                    comment: format!("down {var}"),
+                });
+                i += 1;
+            }
+
+            Instruction::Break => {
+                if let Some(end_ip) = loop_end_ip.last() {
+                    result.push(Statement {
+                        state: make_ip(ip, i),
+                        read: None,
+                        next_state: end_ip.clone(),
+                        write: None,
+                        r#move: None,
+                        comment: "break".to_string(),
+                    });
+                    i += 1;
+                } else {
+                    bail!("break can only be used inside a loop");
+                }
+            }
+
+            Instruction::Clear { var } => {
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state: make_ip(ip, i + 1),
+                    write: Some(write_mask(*var, '_', vars)),
+                    r#move: None,
+                    comment: format!("clear {var}"),
+                });
+                i += 1;
+            }
+
+            Instruction::Put { var, c } => {
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state: make_ip(ip, i + 1),
+                    write: Some(write_mask(*var, *c, vars)),
+                    r#move: None,
+                    comment: format!("put {var} '{c}'"),
+                });
+                i += 1;
+            }
+
+            Instruction::Print { var, message } => {
+                for c in message.chars() {
+                    result.push(Statement {
+                        state: make_ip(ip, i),
+                        read: None,
+                        next_state: make_ip(ip, i + 1),
+                        write: Some(write_mask(*var, c, vars)),
+                        r#move: Some(move_mask(*var, 'R', vars)),
+                        comment: format!("print {var} \"{c}\""),
+                    });
+                    i += 1;
+                }
+            }
+
+            Instruction::Loop { instructions } => {
+                let ipstart = make_ip(ip, i);
+                result.push(Statement {
+                    state: ipstart.clone(),
+                    read: None,
+                    next_state: format!("{ipstart}_0"),
+                    write: None,
+                    r#move: None,
+                    comment: "loop".to_string(),
+                });
+                loop_end_ip.push(make_ip(ip, i + 1));
+                ip.push(i);
+                result.extend(eval(instructions, ip, vars, Some(ipstart), loop_end_ip)?);
+                ip.pop();
+                loop_end_ip.pop();
+                i += 1;
+            }
+
+            Instruction::Match {
+                vars: match_vars,
+                arms,
+            } => {
+                let var_indexes = match_vars
+                    .chars()
+                    .map(|c| vars[&c].index)
+                    .collect::<Vec<_>>();
+
+                let var_values = match_vars
+                    .chars()
+                    .map(|c| vars[&c].values.chars().collect::<Vec<_>>())
+                    .collect::<Vec<_>>();
+
+                let mut match_masks = HashSet::new();
+                for (j, a) in arms.iter().enumerate() {
+                    for pattern in &a.patterns {
+                        if pattern.len() != match_vars.len() {
+                            bail!(
+                                "Invalid pattern length. Expected {} characters. Found {} characters.",
+                                match_vars.len(),
+                                pattern.len()
+                            );
+                        }
+                        let mut match_mask = vec!['*'; vars.len()];
+                        for (k, c) in pattern.chars().enumerate() {
+                            match_mask[var_indexes[k]] = c;
+                        }
+                        let match_mask = String::from_iter(match_mask);
+                        if !match_masks.insert(match_mask.clone()) {
+                            bail!("Duplicate match pattern: {pattern}");
+                        }
+                        result.push(Statement {
+                            state: make_ip(ip, i),
+                            read: Some(match_mask),
+                            next_state: format!("{}_{j}_0", make_ip(ip, i)),
+                            write: None,
+                            r#move: None,
+                            comment: format!("match {pattern}"),
+                        });
+                    }
+                }
+
+                let ipend = make_ip(ip, i + 1);
+
+                for prod in var_values.into_iter().multi_cartesian_product() {
+                    let mut match_mask = vec!['*'; vars.len()];
+                    for (k, c) in prod.iter().enumerate() {
+                        match_mask[var_indexes[k]] = *c;
+                    }
+                    let match_mask = String::from_iter(match_mask);
+                    if match_masks
+                        .iter()
+                        .any(|mm| match_mask_matches(mm, &match_mask))
+                    {
+                        continue;
+                    }
+                    result.push(Statement {
+                        state: make_ip(ip, i),
+                        read: Some(match_mask),
+                        next_state: ipend.clone(),
+                        write: None,
+                        r#move: None,
+                        comment: format!("match \"{}\" (else)", String::from_iter(prod)),
+                    });
+                }
+
+                ip.push(i);
+                for (j, a) in arms.iter().enumerate() {
+                    ip.push(j);
+                    result.extend(eval(
+                        &a.instructions,
+                        ip,
+                        vars,
+                        Some(ipend.clone()),
+                        loop_end_ip,
+                    )?);
+                    ip.pop();
+                }
+                ip.pop();
+
+                i += 1;
+            }
+        }
+    }
+
+    if let Some(next_ip) = next_ip {
+        result.push(Statement {
+            state: make_ip(ip, i),
+            read: None,
+            next_state: next_ip,
+            write: None,
+            r#move: None,
+            comment: "next ip".to_string(),
+        });
+    }
+
+    Ok(result)
+}
+
+pub fn to_intermediate(ast: &[Instruction]) -> Result<(HashMap<char, Var<'_>>, Vec<Statement>)> {
+    let mut vars = HashMap::new();
+    collect_vars(ast, &mut vars)?;
+
+    let mut statements = Vec::new();
+    statements.push(Statement {
+        state: "START".to_string(),
+        read: None,
+        next_state: "IP_0".to_string(),
+        write: None,
+        r#move: None,
+        comment: "start".to_string(),
+    });
+    statements.extend(eval(
+        ast,
+        &mut Vec::new(),
+        &vars,
+        Some("STOP".to_string()),
+        &mut Vec::new(),
+    )?);
+
+    Ok((vars, statements))
+}

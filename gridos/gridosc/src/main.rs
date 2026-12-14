@@ -8,9 +8,10 @@ use chumsky::{
 };
 use clap::Parser as _;
 
-use crate::{codegen::codegen, parse::parser};
+use crate::{codegen::codegen, intermediate::to_intermediate, parse::parser};
 
 mod codegen;
+mod intermediate;
 mod parse;
 
 #[derive(clap::Parser)]
@@ -25,7 +26,8 @@ fn main() -> Result<()> {
 
     match parser().parse(&input).into_result() {
         Ok(ast) => {
-            let result = codegen(&ast)?;
+            let (vars, intermediate) = to_intermediate(&ast)?;
+            let result = codegen(vars, intermediate)?;
             print!("{result}");
         }
 
