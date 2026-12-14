@@ -183,6 +183,56 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
         .collect())
 }
 
+fn remove_duplicates(statements: &mut Vec<Statement>) {
+    loop {
+        // collect duplicates but ignore state names and comments
+        type StatementBody<'a> = (
+            Option<&'a String>,
+            &'a String,
+            Option<&'a String>,
+            Option<&'a String>,
+        );
+        let mut unique_statements: HashMap<StatementBody, Vec<usize>> = HashMap::new();
+
+        for (i, s) in statements.iter().enumerate() {
+            unique_statements
+                .entry((
+                    s.read.as_ref(),
+                    &s.next_state,
+                    s.write.as_ref(),
+                    s.r#move.as_ref(),
+                ))
+                .or_default()
+                .push(i);
+        }
+
+        let mut to_rename = HashMap::new();
+        for mut u in unique_statements.into_values() {
+            if u.len() > 1 {
+                let new_name = statements[u.pop().unwrap()].state.clone();
+                for i in u {
+                    to_rename.insert(statements[i].state.clone(), new_name.clone());
+                }
+            }
+        }
+
+        if to_rename.is_empty() {
+            break;
+        }
+
+        statements.retain(|s| !to_rename.contains_key(&s.state));
+
+        for s in statements.iter_mut() {
+            if let Some(new_name) = to_rename.get(&s.state) {
+                s.state = new_name.clone();
+            }
+            if let Some(new_name) = to_rename.get(&s.next_state) {
+                s.next_state = new_name.clone();
+            }
+        }
+    }
+}
+
 fn rename_states(statements: &mut [Statement]) {
     // collect all state names
     let mut names: HashMap<String, usize> = HashMap::new();
@@ -222,6 +272,7 @@ fn remove_comments(statements: &mut [Statement]) {
 pub fn optimize_intermediate(mut statements: Vec<Statement>, level: u16) -> Result<Vec<Statement>> {
     if level > 0 {
         statements = merge_states(statements)?;
+        remove_duplicates(&mut statements);
         rename_states(&mut statements);
     }
     if level > 1 {
