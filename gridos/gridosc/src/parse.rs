@@ -1,0 +1,158 @@
+use chumsky::prelude::*;
+
+#[derive(Debug)]
+pub struct Var<'a> {
+    pub index: usize,
+    pub values: &'a str,
+}
+
+#[derive(Clone, Debug)]
+pub enum Instruction {
+    Comment,
+    Var { var: char, values: String },
+    Left { var: char },
+    Right { var: char },
+    Up { var: char },
+    Down { var: char },
+    Break,
+    Clear { var: char },
+    Put { var: char, c: char },
+    Print { var: char, message: String },
+    Loop { instructions: Vec<Instruction> },
+    Match { vars: String, arms: Vec<MatchArm> },
+}
+
+#[derive(Clone, Debug)]
+pub struct MatchArm {
+    pub patterns: Vec<String>,
+    pub instructions: Vec<Instruction>,
+}
+
+fn unescape_char(s: &str) -> char {
+    let mut c = s.chars().next().unwrap();
+    if c == '\\' {
+        c = s.chars().next().unwrap();
+    }
+    c
+}
+
+fn unescape_str(s: &str) -> String {
+    let mut result = String::new();
+    let mut chars = s.chars();
+    while let Some(mut c) = chars.next() {
+        if c == '\\' {
+            c = chars.next().unwrap();
+        }
+        result.push(c);
+    }
+    result
+}
+
+pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Rich<'a, char>>> {
+    let id = one_of('A'..='Z').padded().map(|c| c);
+    let string = regex(r#"([^"\\]|\\.)*"#)
+        .delimited_by(just("\""), just("\""))
+        .map(unescape_str);
+    let r#char = regex(r#"[^'\\]|\\."#)
+        .delimited_by(just("'"), just("'"))
+        .map(unescape_char);
+
+    recursive(|instructions| {
+        let comment = just("#")
+            .then_ignore(regex(r#"[^\n]*"#))
+            .padded()
+            .map(|_| Instruction::Comment);
+
+        let left = text::ascii::keyword("left")
+            .ignore_then(id.clone())
+            .map(|var| Instruction::Left { var });
+
+        let right = text::ascii::keyword("right")
+            .ignore_then(id.clone())
+            .map(|var| Instruction::Right { var });
+
+        let up = text::ascii::keyword("up")
+            .ignore_then(id.clone())
+            .map(|var| Instruction::Up { var });
+
+        let down = text::ascii::keyword("down")
+            .ignore_then(id.clone())
+            .map(|var| Instruction::Down { var });
+
+        let r#break = text::ascii::keyword("break")
+            .ignored()
+            .map(|_| Instruction::Break);
+
+        let clear = text::ascii::keyword("clear")
+            .ignore_then(id.clone())
+            .map(|var| Instruction::Clear { var });
+
+        let put = text::ascii::keyword("put")
+            .ignore_then(id.clone())
+            .then(r#char.clone().padded())
+            .map(|(var, c)| Instruction::Put { var, c });
+
+        let print = text::ascii::keyword("print")
+            .ignore_then(id.clone())
+            .then(string.clone().padded())
+            .map(|(var, message)| Instruction::Print { var, message });
+
+        let var = text::ascii::keyword("var")
+            .ignore_then(id.clone())
+            .then_ignore(just(':'))
+            .then(string.clone().padded())
+            .map(|(var, values)| Instruction::Var { var, values });
+
+        let r#loop = text::ascii::keyword("loop")
+            .ignore_then(just("{").padded())
+            .ignore_then(instructions.clone())
+            .then_ignore(just("}").padded())
+            .map(|instrs| Instruction::Loop {
+                instructions: instrs,
+            });
+
+        let match_arm = string
+            .clone()
+            .separated_by(just("|").padded())
+            .collect()
+            .then_ignore(just("=>").padded())
+            .then_ignore(just("{").padded())
+            .then(instructions.clone())
+            .then_ignore(just("}").padded())
+            .map(|(patterns, instrs)| MatchArm {
+                patterns,
+                instructions: instrs,
+            });
+
+        let r#match = text::ascii::keyword("match")
+            .ignore_then(
+                id.clone()
+                    .repeated()
+                    .at_least(1)
+                    .collect::<String>()
+                    .padded(),
+            )
+            .then_ignore(just("{").padded())
+            .then(match_arm.padded().repeated().collect::<Vec<_>>())
+            .then_ignore(just("}").padded())
+            .map(|(vars, arms)| Instruction::Match { vars, arms });
+
+        let instruction = var
+            .or(left)
+            .or(right)
+            .or(up)
+            .or(down)
+            .or(r#break)
+            .or(clear)
+            .or(put)
+            .or(print)
+            .then_ignore(just(';'));
+
+        comment
+            .or(instruction.padded())
+            .or(r#loop.padded())
+            .or(r#match.padded())
+            .repeated()
+            .collect()
+    })
+}
