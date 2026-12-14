@@ -1,12 +1,14 @@
 var A: "AB_";
 var B: "AB_";
+var W: "";
 
+up W;
 right B;
 
 loop {
   match AB {
     "AA" | "BB" => {
-      print "@";
+      print W "@";
     }
     "__" => {
       break;

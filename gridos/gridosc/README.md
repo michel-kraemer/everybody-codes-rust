@@ -16,19 +16,19 @@ var A: "QUACK";
 loop {
   match A {
     "Q" => {
-      write A "q";
+      puts A "q";
     }
     "U" => {
-      write A "u";
+      puts A "u";
     }
     "A" => {
-      write A "a";
+      puts A "a";
     }
     "C" => {
-      write A "c";
+      puts A "c";
     }
     "K" => {
-      write A "k";
+      puts A "k";
     }
     "_" => {
       break;

@@ -1,15 +1,18 @@
 var A: "ABCD_";
+var W: "";
+
+up W;
 
 loop {
   match A {
     "B" => {
-      print "P";
+      print W "P";
     }
     "C" => {
-      print "PPP";
+      print W "PPP";
     }
     "D" => {
-      print "PPPPP";
+      print W "PPPPP";
     }
     "_" => {
       break;

@@ -1,27 +1,24 @@
 var A: "#=~";
 var B: "#~_";
 var C: "#~";
-
-up W;
+var W: "";
 
 loop {
   match A {
     "#" => {
-      print "#";
+      right A;
     }
 
     "=" => {
-      print "~";
+      print A "~";
     }
 
     "_" => {
       left A;
-      left W;
       loop {
         match A {
           "!" => {
             left A;
-            left W;
           }
 
           "_" => {
@@ -30,30 +27,19 @@ loop {
         }
       }
       right A;
-      right W;
-      up A;
-      down W;
       break;
     }
   }
-
-  right A;
 }
 
-up B;
-up C;
 left B;
 right C;
-left W;
-print "_";
+down W;
 
 loop {
-  print "_";
-
   match BAC {
     "~~~" => {
-      left W;
-      print "~";
+      put W '~';
     }
 
     "**_" => {
@@ -64,4 +50,5 @@ loop {
   right A;
   right B;
   right C;
+  right W;
 }

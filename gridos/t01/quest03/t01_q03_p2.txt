@@ -2,27 +2,24 @@ var A: "#=~";
 var B: "#~_";
 var C: "#~_";
 var D: "#~_";
-
-up W;
+var W: "";
 
 loop {
   match A {
     "#" => {
-      print "#";
+      right A;
     }
 
     "=" => {
-      print "~";
+      print A "~";
     }
 
     "_" => {
       left A;
-      left W;
       loop {
         match A {
           "!" => {
             left A;
-            left W;
           }
 
           "_" => {
@@ -31,73 +28,24 @@ loop {
         }
       }
       right A;
-      right W;
-      up A;
-      down W;
       break;
     }
   }
-
-  right A;
 }
 
-up B;
-up C;
 left B;
-right C;
-left W;
-print "_";
-
-loop {
-  print "_";
-
-  match BAC {
-    "~~~" => {
-      left W;
-      print "~";
-    }
-
-    "**_" => {
-      loop {
-        match A {
-          "!" => {
-            left A;
-            left B;
-            left C;
-            left W;
-          }
-
-          "_" => {
-            break;
-          }
-        }
-      }
-      break;
-    }
-  }
-
-  right A;
-  right B;
-  right C;
-}
-
-down B;
-down C;
-right A;
-right B;
 right C;
 down W;
 
+# transform
 loop {
-  print "_";
-
-  match BDCA {
-    "~~~*" => {
-      left W;
-      print "~";
+  match BDC {
+    "~~~" => {
+      put W '~';
     }
-
-    "***_" => {
+  }
+  match A {
+    "_" => {
       break;
     }
   }
@@ -106,4 +54,56 @@ loop {
   right B;
   right C;
   right D;
+  right W;
+}
+
+# move all heads to left
+left A;
+left B;
+left C;
+left D;
+left W;
+loop {
+  match A {
+    "!" => {
+      left A;
+      left B;
+      left C;
+      left D;
+      left W;
+    }
+    "_" => {
+      right A;
+      right B;
+      right C;
+      right D;
+      right W;
+      break;
+    }
+  }
+}
+
+down B;
+down C;
+down D;
+down W;
+
+# transform
+loop {
+  match BDC {
+    "~~~" => {
+      put W '~';
+    }
+  }
+  match A {
+    "_" => {
+      break;
+    }
+  }
+
+  right A;
+  right B;
+  right C;
+  right D;
+  right W;
 }

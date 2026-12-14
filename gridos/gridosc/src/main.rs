@@ -25,53 +25,55 @@ struct Var<'a> {
 }
 
 #[derive(Clone, Debug)]
-enum Instruction<'a> {
+enum Instruction {
     Comment,
-    Var {
-        var: char,
-        values: &'a str,
-    },
-    Left {
-        var: char,
-    },
-    Right {
-        var: char,
-    },
-    Up {
-        var: char,
-    },
-    Down {
-        var: char,
-    },
+    Var { var: char, values: String },
+    Left { var: char },
+    Right { var: char },
+    Up { var: char },
+    Down { var: char },
     Break,
-    Clear {
-        var: char,
-    },
-    Print {
-        message: &'a str,
-    },
-    Write {
-        var: char,
-        message: &'a str,
-    },
-    Loop {
-        instructions: Vec<Instruction<'a>>,
-    },
-    Match {
-        vars: String,
-        arms: Vec<MatchArm<'a>>,
-    },
+    Clear { var: char },
+    Put { var: char, c: char },
+    Print { var: char, message: String },
+    Loop { instructions: Vec<Instruction> },
+    Match { vars: String, arms: Vec<MatchArm> },
 }
 
 #[derive(Clone, Debug)]
-struct MatchArm<'a> {
-    patterns: Vec<&'a str>,
-    instructions: Vec<Instruction<'a>>,
+struct MatchArm {
+    patterns: Vec<String>,
+    instructions: Vec<Instruction>,
 }
 
-fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction<'a>>, extra::Err<Rich<'a, char>>> {
+fn unescape_char(s: &str) -> char {
+    let mut c = s.chars().next().unwrap();
+    if c == '\\' {
+        c = s.chars().next().unwrap();
+    }
+    c
+}
+
+fn unescape_str(s: &str) -> String {
+    let mut result = String::new();
+    let mut chars = s.chars();
+    while let Some(mut c) = chars.next() {
+        if c == '\\' {
+            c = chars.next().unwrap();
+        }
+        result.push(c);
+    }
+    result
+}
+
+fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Rich<'a, char>>> {
     let id = one_of('A'..='Z').padded().map(|c| c);
-    let string = regex(r#"([^"\\]|\\.)*"#).delimited_by(just("\""), just("\""));
+    let string = regex(r#"([^"\\]|\\.)*"#)
+        .delimited_by(just("\""), just("\""))
+        .map(unescape_str);
+    let r#char = regex(r#"[^'\\]|\\."#)
+        .delimited_by(just("'"), just("'"))
+        .map(unescape_char);
 
     recursive(|instructions| {
         let comment = just("#")
@@ -103,15 +105,15 @@ fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction<'a>>, extra::Err<Ric
             .ignore_then(id.clone())
             .map(|var| Instruction::Clear { var });
 
-        let print = text::ascii::keyword("print")
-            .ignored()
-            .then(string.clone().padded())
-            .map(|(_, message)| Instruction::Print { message });
+        let put = text::ascii::keyword("put")
+            .ignore_then(id.clone())
+            .then(r#char.clone().padded())
+            .map(|(var, c)| Instruction::Put { var, c });
 
-        let write = text::ascii::keyword("write")
+        let print = text::ascii::keyword("print")
             .ignore_then(id.clone())
             .then(string.clone().padded())
-            .map(|(var, message)| Instruction::Write { var, message });
+            .map(|(var, message)| Instruction::Print { var, message });
 
         let var = text::ascii::keyword("var")
             .ignore_then(id.clone())
@@ -160,8 +162,8 @@ fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction<'a>>, extra::Err<Ric
             .or(down)
             .or(r#break)
             .or(clear)
+            .or(put)
             .or(print)
-            .or(write)
             .then_ignore(just(';'));
 
         comment
@@ -173,7 +175,7 @@ fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction<'a>>, extra::Err<Ric
     })
 }
 
-fn collect_vars<'a>(ast: &[Instruction<'a>], vars: &mut HashMap<char, Var<'a>>) -> Result<()> {
+fn collect_vars<'a>(ast: &'a [Instruction], vars: &mut HashMap<char, Var<'a>>) -> Result<()> {
     for i in ast {
         match i {
             Instruction::Comment => {}
@@ -190,8 +192,8 @@ fn collect_vars<'a>(ast: &[Instruction<'a>], vars: &mut HashMap<char, Var<'a>>) 
             Instruction::Down { .. } => {}
             Instruction::Break => {}
             Instruction::Clear { .. } => {}
+            Instruction::Put { .. } => {}
             Instruction::Print { .. } => {}
-            Instruction::Write { .. } => {}
             Instruction::Loop { instructions } => collect_vars(instructions, vars)?,
             Instruction::Match { arms, .. } => {
                 for a in arms {
@@ -240,7 +242,7 @@ fn match_mask_matches(prev_mask: &str, mask: &str) -> bool {
 }
 
 fn eval<'a>(
-    ast: &[Instruction<'a>],
+    ast: &[Instruction],
     ip: &mut Vec<usize>,
     vars: &HashMap<char, Var<'a>>,
     next_ip: Option<&str>,
@@ -322,25 +324,22 @@ fn eval<'a>(
                 i += 1;
             }
 
-            Instruction::Print { message } => {
-                for c in message.chars() {
-                    writeln!(
-                        result,
-                        "{} {mask} {} {} {} # print {c}",
-                        make_ip(ip, i),
-                        make_ip(ip, i + 1),
-                        write_mask('W', c, vars),
-                        move_mask('W', 'R', vars),
-                    )?;
-                    i += 1;
-                }
+            Instruction::Put { var, c } => {
+                writeln!(
+                    result,
+                    "{} {mask} {} {} {stay_mask} # put {var} {c}",
+                    make_ip(ip, i),
+                    make_ip(ip, i + 1),
+                    write_mask(*var, *c, vars),
+                )?;
+                i += 1;
             }
 
-            Instruction::Write { var, message } => {
+            Instruction::Print { var, message } => {
                 for c in message.chars() {
                     writeln!(
                         result,
-                        "{} {mask} {} {} {} # write {var} {c}",
+                        "{} {mask} {} {} {} # print {var} {c}",
                         make_ip(ip, i),
                         make_ip(ip, i + 1),
                         write_mask(*var, c, vars),
@@ -467,13 +466,6 @@ fn main() -> Result<()> {
     match parser().parse(&input).into_result() {
         Ok(ast) => {
             let mut vars = HashMap::new();
-            vars.insert(
-                'W',
-                Var {
-                    index: vars.len(),
-                    values: "",
-                },
-            );
             collect_vars(&ast, &mut vars)?;
 
             let result = eval(&ast, &mut Vec::new(), &vars, Some("STOP"), &mut Vec::new())?;

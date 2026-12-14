@@ -1,19 +1,21 @@
 var A: "AB_";
 var B: "AB_";
 var C: "AB_";
+var W: "";
 
+up W;
 right B;
 down C;
 
 loop {
   match AC {
     "AA" | "BB" => {
-      print "@";
+      print W "@";
     }
   }
   match AB {
     "AA" | "BB" => {
-      print "@";
+      print W "@";
     }
 
     "!_" => {

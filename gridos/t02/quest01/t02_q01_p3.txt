@@ -14,17 +14,14 @@ loop {
 }
 
 loop {
-  write B "_";
-  left B;
+  put B '_';
   match A {
     "_" => {
-      write A "#";
-      left A;
+      put A '#';
       break;
     }
   }
-  write B "#";
-  left B;
+  put B '#';
   down A;
   up B;
 }
@@ -33,7 +30,7 @@ loop {
 loop {
   match A {
     "#" => {
-      write A "@";
+      print A "@";
     }
     "_" => {
       break;
@@ -85,17 +82,14 @@ loop {
 
 # look for middle
 loop {
-  write B "_";
-  left B;
+  put B '_';
   match A {
     "_" => {
-      write A "#";
-      left A;
+      put A '#';
       break;
     }
   }
-  write B "#";
-  left B;
+  put B '#';
   right A;
   left B;
 }
@@ -104,8 +98,7 @@ loop {
 loop {
   match A {
     "#" | "@" => {
-      write A "@";
-      left A;
+      put A '@';
       down A;
     }
     "_" => {
@@ -145,8 +138,9 @@ loop {
 loop {
   match A {
     "#" | "@" => {
-      write A "@";
+      put A '@';
       down A;
+      right A;
     }
     "_" => {
       up A;
@@ -186,10 +180,9 @@ loop {
 loop {
   match A {
     "#" | "@" => {
-      write A "@";
-      left A;
-      left A;
+      put A '@';
       down A;
+      left A;
     }
     "_" => {
       up A;
@@ -229,8 +222,9 @@ loop {
 loop {
   match A {
     "#" | "@" => {
-      write A "@";
+      put A '@';
       up A;
+      right A;
     }
     "_" => {
       down A;
@@ -270,8 +264,7 @@ loop {
 loop {
   match A {
     "#" | "@" => {
-      write A "@";
-      left A;
+      put A '@';
       left A;
       up A;
     }
