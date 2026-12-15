@@ -1,21 +1,24 @@
-var A: "AB_";
-var B: "AB_";
-var W: "";
+var A: "";
+var B: "";
 
-up W;
 right B;
 
 loop {
   match AB {
     "AA" | "BB" => {
-      print W "@";
+      put A '@';
     }
-    "__" => {
+
+    "AB" | "BA" => {
+      clear A;
+    }
+
+    "!_" => {
+      clear A;
       break;
     }
   }
 
-  clear A;
   right A;
   right B;
 }

@@ -1,5 +1,5 @@
 var A: "AB_";
-var B: "AB_";
+var B: "_";
 var C: "AB_";
 var W: "";
 
@@ -8,33 +8,28 @@ right B;
 down C;
 
 loop {
-  match AC {
-    "AA" | "BB" => {
-      print W "@";
-    }
+  if AC == "AA" | "BB" {
+    print W "@";
   }
+
   match AB {
     "AA" | "BB" => {
-      print W "@";
+      put A '@';
+    }
+
+    "AB" | "BA" => {
+      clear A;
     }
 
     "!_" => {
-      loop {
-        match A {
-          "!" => {
-            clear A;
-            left A;
-            left B;
-            left C;
-          }
-
-          "_" => {
-            down A;
-            down B;
-            down C;
-            break;
-          }
-        }
+      clear A;
+      down A;
+      down B;
+      down C;
+      while A == "!" {
+        left A;
+        left B;
+        left C;
       }
     }
 
