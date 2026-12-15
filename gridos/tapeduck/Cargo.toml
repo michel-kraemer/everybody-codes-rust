@@ -1,6 +1,9 @@
 [package]
-name = "gridosc"
+name = "tdc"
 version = "0.1.0"
+description = "The Tapeduck compiler"
+authors = ["Michel Kraemer <michel@undercouch.de>"]
+repository = "https://github.com/michel-kraemer/everybody-codes-rust/"
 edition = "2024"
 license = "MIT"
 
