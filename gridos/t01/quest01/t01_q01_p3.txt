@@ -8,15 +8,22 @@ down B;
 loop {
   match AB {
     "B_" => {
-      print W "P";
+      print A "P";
+      right B;
+      continue;
     }
 
     "AA" => {
-      print W "PP";
+      print A "P";
+      print B "P";
+      continue;
     }
     
     "C_" | "AB" | "BA" => {
-      print W "PPP";
+      print A "P";
+      print B "P";
+      print W "P";
+      continue;
     }
 
     "BB" => {

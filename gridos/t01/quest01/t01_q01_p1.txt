@@ -6,10 +6,13 @@ up W;
 loop {
   match A {
     "B" => {
-      print W "P";
+      print A "P";
+      continue;
     }
     "C" => {
-      print W "PPP";
+      print A "P";
+      print W "PP";
+      continue;
     }
     "_" => {
       break;
