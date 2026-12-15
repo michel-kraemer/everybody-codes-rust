@@ -159,7 +159,6 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
                 // new statements.
                 let s = std::mem::replace(&mut statements[i], EMTPY.clone());
                 for &p in &predecessors[i] {
-                    // println!("CAN MERGE {} into {}", i, p);
                     merge(s.clone(), &mut statements[p]);
                     queue.push_back(p);
                 }
@@ -185,33 +184,51 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
 
 fn remove_duplicates(statements: &mut Vec<Statement>) {
     loop {
-        // collect duplicates but ignore state names and comments
+        // to compare statements, we ignore state names and comments
         type StatementBody<'a> = (
             Option<&'a String>,
             &'a String,
             Option<&'a String>,
             Option<&'a String>,
         );
-        let mut unique_statements: HashMap<StatementBody, Vec<usize>> = HashMap::new();
 
-        for (i, s) in statements.iter().enumerate() {
-            unique_statements
-                .entry((
+        // group states
+        let mut statements_per_state: HashMap<&str, Vec<StatementBody>> = HashMap::new();
+        for s in statements.iter() {
+            statements_per_state
+                .entry(s.state.as_str())
+                .or_default()
+                .push((
                     s.read.as_ref(),
                     &s.next_state,
                     s.write.as_ref(),
                     s.r#move.as_ref(),
-                ))
-                .or_default()
-                .push(i);
+                ));
+        }
+
+        // sort statements so we can compare them
+        for sps in &mut statements_per_state {
+            sps.1.sort_unstable();
+        }
+
+        // collect duplicates but ignore state names and comments
+        let mut unique_states: HashMap<&Vec<StatementBody>, Vec<&str>> = HashMap::new();
+
+        for sps in &statements_per_state {
+            unique_states.entry(sps.1).or_default().push(sps.0);
         }
 
         let mut to_rename = HashMap::new();
-        for mut u in unique_statements.into_values() {
+        for mut u in unique_states.into_values() {
             if u.len() > 1 {
-                let new_name = statements[u.pop().unwrap()].state.clone();
-                for i in u {
-                    to_rename.insert(statements[i].state.clone(), new_name.clone());
+                let new_name = if u.contains(&"START") {
+                    u.retain(|s| *s != "START");
+                    "START"
+                } else {
+                    u.pop().unwrap()
+                };
+                for old_name in u {
+                    to_rename.insert(old_name.to_string(), new_name.to_string());
                 }
             }
         }
@@ -220,7 +237,7 @@ fn remove_duplicates(statements: &mut Vec<Statement>) {
             break;
         }
 
-        statements.retain(|s| !to_rename.contains_key(&s.state));
+        statements.retain(|s| !to_rename.contains_key(s.state.as_str()));
 
         for s in statements.iter_mut() {
             if let Some(new_name) = to_rename.get(&s.state) {
