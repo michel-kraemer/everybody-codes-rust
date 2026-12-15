@@ -1,7 +1,7 @@
-var A: ".@+";
-var B: ".@+_";
-var C: ".@+";
-var D: ".@+_";
+var A: "";
+var B: "";
+var C: "";
+var D: "";
 
 right B;
 down C;
