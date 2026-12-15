@@ -99,6 +99,16 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .then(string.clone().padded())
             .map(|(var, values)| Instruction::Var { var, values });
 
+        let instruction = var
+            .or(left)
+            .or(right)
+            .or(up)
+            .or(down)
+            .or(r#break)
+            .or(clear)
+            .or(put)
+            .or(print);
+
         let r#loop = text::ascii::keyword("loop")
             .ignore_then(just("{").padded())
             .ignore_then(instructions.clone())
@@ -107,14 +117,23 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
                 instructions: instrs,
             });
 
+        let match_arm_block = just("{")
+            .padded()
+            .ignore_then(instructions.clone())
+            .then_ignore(just("}").padded());
+
+        let match_arm_simple = instruction
+            .clone()
+            .padded()
+            .then_ignore(just(",").padded())
+            .map(|instr| vec![instr]);
+
         let match_arm = string
             .clone()
             .separated_by(just("|").padded())
             .collect()
             .then_ignore(just("=>").padded())
-            .then_ignore(just("{").padded())
-            .then(instructions.clone())
-            .then_ignore(just("}").padded())
+            .then(match_arm_block.or(match_arm_simple))
             .map(|(patterns, instrs)| MatchArm {
                 patterns,
                 instructions: instrs,
@@ -139,18 +158,9 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .then_ignore(just("}").padded())
             .map(|(vars, arms)| Instruction::Match { vars, arms });
 
-        let instruction = var
-            .or(left)
-            .or(right)
-            .or(up)
-            .or(down)
-            .or(r#break)
-            .or(clear)
-            .or(put)
-            .or(print)
-            .then_ignore(just(';'));
+        let instruction_with_semicolon = instruction.then_ignore(just(';'));
 
-        instruction
+        instruction_with_semicolon
             .padded()
             .or(r#loop.padded())
             .or(r#match.padded())
