@@ -40,6 +40,7 @@ fn collect_vars<'a>(ast: &'a [Instruction], vars: &mut HashMap<char, Var<'a>>) -
             Instruction::Up { .. } => {}
             Instruction::Down { .. } => {}
             Instruction::Break => {}
+            Instruction::Continue => {}
             Instruction::Clear { .. } => {}
             Instruction::Put { .. } => {}
             Instruction::Print { .. } => {}
@@ -95,6 +96,7 @@ fn eval<'a>(
     ip: &mut Vec<usize>,
     vars: &HashMap<char, Var<'a>>,
     next_ip: Option<String>,
+    loop_start_ip: &mut Vec<String>,
     loop_end_ip: &mut Vec<String>,
 ) -> Result<Vec<Statement>> {
     let mut result = Vec::new();
@@ -165,6 +167,22 @@ fn eval<'a>(
                 }
             }
 
+            Instruction::Continue => {
+                if let Some(start_ip) = loop_start_ip.last() {
+                    result.push(Statement {
+                        state: make_ip(ip, i),
+                        read: None,
+                        next_state: start_ip.clone(),
+                        write: None,
+                        r#move: None,
+                        comment: "continue".to_string(),
+                    });
+                    i += 1;
+                } else {
+                    bail!("continue can only be used inside a loop");
+                }
+            }
+
             Instruction::Clear { var } => {
                 result.push(Statement {
                     state: make_ip(ip, i),
@@ -213,10 +231,19 @@ fn eval<'a>(
                     r#move: None,
                     comment: "loop".to_string(),
                 });
+                loop_start_ip.push(ipstart.clone());
                 loop_end_ip.push(make_ip(ip, i + 1));
                 ip.push(i);
-                result.extend(eval(instructions, ip, vars, Some(ipstart), loop_end_ip)?);
+                result.extend(eval(
+                    instructions,
+                    ip,
+                    vars,
+                    Some(ipstart),
+                    loop_start_ip,
+                    loop_end_ip,
+                )?);
                 ip.pop();
+                loop_start_ip.pop();
                 loop_end_ip.pop();
                 i += 1;
             }
@@ -296,6 +323,7 @@ fn eval<'a>(
                         ip,
                         vars,
                         Some(ipend.clone()),
+                        loop_start_ip,
                         loop_end_ip,
                     )?);
                     ip.pop();
@@ -339,6 +367,7 @@ pub fn to_intermediate(ast: &[Instruction]) -> Result<(HashMap<char, Var<'_>>, V
         &mut Vec::new(),
         &vars,
         Some("STOP".to_string()),
+        &mut Vec::new(),
         &mut Vec::new(),
     )?);
 

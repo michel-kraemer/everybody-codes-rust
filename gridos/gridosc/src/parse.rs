@@ -9,17 +9,43 @@ pub struct Var<'a> {
 
 #[derive(Clone, Debug)]
 pub enum Instruction {
-    Var { var: char, values: String, start_at: char },
-    Left { var: char },
-    Right { var: char },
-    Up { var: char },
-    Down { var: char },
+    Var {
+        var: char,
+        values: String,
+        start_at: char,
+    },
+    Left {
+        var: char,
+    },
+    Right {
+        var: char,
+    },
+    Up {
+        var: char,
+    },
+    Down {
+        var: char,
+    },
     Break,
-    Clear { var: char },
-    Put { var: char, c: char },
-    Print { var: char, message: String },
-    Loop { instructions: Vec<Instruction> },
-    Match { vars: String, arms: Vec<MatchArm> },
+    Continue,
+    Clear {
+        var: char,
+    },
+    Put {
+        var: char,
+        c: char,
+    },
+    Print {
+        var: char,
+        message: String,
+    },
+    Loop {
+        instructions: Vec<Instruction>,
+    },
+    Match {
+        vars: String,
+        arms: Vec<MatchArm>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -80,6 +106,10 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .ignored()
             .map(|_| Instruction::Break);
 
+        let r#continue = text::ascii::keyword("continue")
+            .ignored()
+            .map(|_| Instruction::Continue);
+
         let clear = text::ascii::keyword("clear")
             .ignore_then(id.clone())
             .map(|var| Instruction::Clear { var });
@@ -111,6 +141,7 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .or(up)
             .or(down)
             .or(r#break)
+            .or(r#continue)
             .or(clear)
             .or(put)
             .or(print);
