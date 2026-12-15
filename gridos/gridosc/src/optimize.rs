@@ -140,15 +140,20 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
         if state_counts[i] != 1 {
             // we can only merge statements which are the only ones in their
             // state
-            result.push(i);
+            if !predecessors.is_empty() || statements[i].state == "START" {
+                result.push(i);
+            }
             for &p in &predecessors[i] {
                 if !seen[p] {
                     queue.push_back(p);
                 }
             }
         } else if predecessors[i].is_empty() {
-            // Statement does not have predecessors. We must keep it.
-            result.push(i);
+            // Statement does not have predecessors. Only keep it if it's the
+            // START state
+            if statements[i].state == "START" {
+                result.push(i);
+            }
         } else {
             if predecessors[i]
                 .iter()
@@ -165,7 +170,9 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
             } else {
                 // Statement cannot be merged into all predecessors. Keep it
                 // unchanged and then continue with predecessors.
-                result.push(i);
+                if !predecessors.is_empty() || statements[i].state == "START" {
+                    result.push(i);
+                }
                 for &p in &predecessors[i] {
                     if !seen[p] {
                         queue.push_back(p);
