@@ -17,12 +17,23 @@ pub struct Statement {
 fn collect_vars<'a>(ast: &'a [Instruction], vars: &mut HashMap<char, Var<'a>>) -> Result<()> {
     for i in ast {
         match i {
-            Instruction::Var { var, values } => {
+            Instruction::Var {
+                var,
+                values,
+                start_at,
+            } => {
                 if vars.contains_key(var) {
                     bail!("Duplicate variable: {var}");
                 }
                 let index = vars.len();
-                vars.insert(*var, Var { index, values });
+                vars.insert(
+                    *var,
+                    Var {
+                        index,
+                        values,
+                        start_at: *start_at,
+                    },
+                );
             }
             Instruction::Left { .. } => {}
             Instruction::Right { .. } => {}

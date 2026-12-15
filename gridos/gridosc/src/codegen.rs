@@ -10,7 +10,13 @@ pub fn codegen(vars: HashMap<char, Var<'_>>, statements: Vec<Statement>) -> Resu
         result,
         "// https://github.com/michel-kraemer/everybody-codes-rust/tree/main/gridos/gridosc"
     )?;
-    writeln!(result, "HEADS {}", "A".repeat(vars.len()))?;
+    let mut heads = vars.values().collect::<Vec<_>>();
+    heads.sort_unstable_by_key(|h| h.index);
+    writeln!(
+        result,
+        "HEADS {}",
+        heads.iter().map(|h| h.start_at).collect::<String>()
+    )?;
 
     let mask = "*".repeat(vars.len());
     let stay_mask = "S".repeat(vars.len());

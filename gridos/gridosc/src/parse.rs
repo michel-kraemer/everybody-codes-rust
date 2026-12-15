@@ -4,11 +4,12 @@ use chumsky::prelude::*;
 pub struct Var<'a> {
     pub index: usize,
     pub values: &'a str,
+    pub start_at: char,
 }
 
 #[derive(Clone, Debug)]
 pub enum Instruction {
-    Var { var: char, values: String },
+    Var { var: char, values: String, start_at: char },
     Left { var: char },
     Right { var: char },
     Up { var: char },
@@ -97,7 +98,12 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .ignore_then(id.clone())
             .then_ignore(just(':'))
             .then(string.clone().padded())
-            .map(|(var, values)| Instruction::Var { var, values });
+            .then(just("@").ignore_then(id.clone()).or_not())
+            .map(|((var, values), start_at)| Instruction::Var {
+                var,
+                values,
+                start_at: start_at.unwrap_or('A'),
+            });
 
         let instruction = var
             .or(left)
