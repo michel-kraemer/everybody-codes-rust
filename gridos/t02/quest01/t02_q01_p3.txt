@@ -1,275 +1,65 @@
-var A: "#";
-var B: "#";
+var A: "_";
+var B: "_";
+var C: "" @ B;
+var D: "" @ D;
+var V: "_" @ A;
+var W: "_" @ B;
+var X: "_" @ C;
+var Y: "_" @ D;
 
+# look for vertical middle
 loop {
-  match B {
-    "#" => {
-      down B;
-    }
-    "_" => {
-      up B;
-      break;
-    }
+  put D '_';
+  if A == "_" {
+    put A '#';
+    break;
   }
-}
-
-loop {
-  put B '_';
-  match A {
-    "_" => {
-      put A '#';
-      break;
-    }
-  }
-  put B '#';
+  put D '#';
   down A;
-  up B;
+  up D;
 }
 
 # horizontal ribbon
-loop {
-  match A {
-    "#" => {
-      print A "@";
-    }
-    "_" => {
-      break;
-    }
-  }
+while A == "#" {
+  print A "@";
 }
 
-# rewind A to left
-left A;
+# look for horizontal middle
 loop {
-  match A {
-    "!" => {
-      left A;
-    }
-    "_" => {
-      right A;
-      break;
-    }
+  put C '_';
+  if B == "_" {
+    put B '#';
+    break;
   }
-}
-
-# rewind A and B to top
-loop {
-  match A {
-    "!" => {
-      up A;
-      up B;
-    }
-    "_" => {
-      down A;
-      down B;
-      break;
-    }
-  }
-}
-
-# move B to right
-loop {
-  match B {
-    "!" => {
-      right B;
-    }
-    "_" => {
-      left B;
-      break;
-    }
-  }
-}
-
-# look for middle
-loop {
-  put B '_';
-  match A {
-    "_" => {
-      put A '#';
-      break;
-    }
-  }
-  put B '#';
-  right A;
-  left B;
+  put C '#';
+  right B;
+  left C;
 }
 
 # vertical ribbon
-loop {
-  match A {
-    "#" | "@" => {
-      put A '@';
-      down A;
-    }
-    "_" => {
-      break;
-    }
-  }
+while B == "#" | "@" {
+  put B '@';
+  down B;
 }
 
-# rewind A to top
-up A;
-loop {
-  match A {
-    "!" => {
-      up A;
-    }
-    "_" => {
-      down A;
-      break;
-    }
-  }
-}
+while V == "@" | "#" {
+  # right down diagonal
+  put V '@';
+  right V;
+  down V;
 
-# rewind A to left
-loop {
-  match A {
-    "!" => {
-      left A;
-    }
-    "_" => {
-      right A;
-      break;
-    }
-  }
-}
+  # left down diagonal
+  put W '@';
+  left W;
+  down W;
 
-# diagonal 1
-loop {
-  match A {
-    "#" | "@" => {
-      put A '@';
-      down A;
-      right A;
-    }
-    "_" => {
-      up A;
-      left A;
-      break;
-    }
-  }
-}
+  # left up diagonal
+  put X '@';
+  left X;
+  up X;
 
-# rewind A to top
-loop {
-  match A {
-    "!" => {
-      up A;
-    }
-    "_" => {
-      down A;
-      break;
-    }
-  }
-}
-
-# move A to right
-loop {
-  match A {
-    "!" => {
-      right A;
-    }
-    "_" => {
-      left A;
-      break;
-    }
-  }
-}
-
-# diagonal 2
-loop {
-  match A {
-    "#" | "@" => {
-      put A '@';
-      down A;
-      left A;
-    }
-    "_" => {
-      up A;
-      right A;
-      break;
-    }
-  }
-}
-
-# move A to bottom
-loop {
-  match A {
-    "!" => {
-      down A;
-    }
-    "_" => {
-      up A;
-      break;
-    }
-  }
-}
-
-# move A to left
-loop {
-  match A {
-    "!" => {
-      left A;
-    }
-    "_" => {
-      right A;
-      break;
-    }
-  }
-}
-
-# diagonal 3
-loop {
-  match A {
-    "#" | "@" => {
-      put A '@';
-      up A;
-      right A;
-    }
-    "_" => {
-      down A;
-      left A;
-      break;
-    }
-  }
-}
-
-# move A to bottom
-loop {
-  match A {
-    "!" => {
-      down A;
-    }
-    "_" => {
-      up A;
-      break;
-    }
-  }
-}
-
-# move A to right
-loop {
-  match A {
-    "!" => {
-      right A;
-    }
-    "_" => {
-      left A;
-      break;
-    }
-  }
-}
-
-# diagonal 4
-loop {
-  match A {
-    "#" | "@" => {
-      put A '@';
-      left A;
-      up A;
-    }
-    "_" => {
-      break;
-    }
-  }
+  # right up diagonal
+  put Y '@';
+  right Y;
+  up Y;
 }

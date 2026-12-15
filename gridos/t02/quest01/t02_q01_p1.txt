@@ -1,38 +1,17 @@
-var A: "#";
-var B: "#";
+var A: "_";
+var D: "" @ D;
 
 loop {
-  match B {
-    "#" => {
-      down B;
-    }
-    "_" => {
-      up B;
-      break;
-    }
+  put D '_';
+  if A == "_" {
+    put A '#';
+    break;
   }
-}
-
-loop {
-  put B '_';
-  match A {
-    "_" => {
-      put A '#';
-      break;
-    }
-  }
-  put B '#';
+  put D '#';
   down A;
-  up B;
+  up D;
 }
 
-loop {
-  match A {
-    "#" => {
-      print A "@";
-    }
-    "_" => {
-      break;
-    }
-  }
+while A == "#" {
+  print A "@";
 }
