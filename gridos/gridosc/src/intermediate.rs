@@ -17,7 +17,6 @@ pub struct Statement {
 fn collect_vars<'a>(ast: &'a [Instruction], vars: &mut HashMap<char, Var<'a>>) -> Result<()> {
     for i in ast {
         match i {
-            Instruction::Comment => {}
             Instruction::Var { var, values } => {
                 if vars.contains_key(var) {
                     bail!("Duplicate variable: {var}");
@@ -92,7 +91,6 @@ fn eval<'a>(
     let mut i = 0;
     for instr in ast {
         match instr {
-            Instruction::Comment => {}
             Instruction::Var { .. } => {}
 
             Instruction::Left { var } => {

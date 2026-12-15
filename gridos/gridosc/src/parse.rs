@@ -8,7 +8,6 @@ pub struct Var<'a> {
 
 #[derive(Clone, Debug)]
 pub enum Instruction {
-    Comment,
     Var { var: char, values: String },
     Left { var: char },
     Right { var: char },
@@ -58,10 +57,7 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
         .map(unescape_char);
 
     recursive(|instructions| {
-        let comment = just("#")
-            .then_ignore(regex(r#"[^\n]*"#))
-            .padded()
-            .map(|_| Instruction::Comment);
+        let comment = just("#").then_ignore(regex(r#"[^\n]*"#)).padded();
 
         let left = text::ascii::keyword("left")
             .ignore_then(id.clone())
@@ -133,7 +129,13 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
                     .padded(),
             )
             .then_ignore(just("{").padded())
-            .then(match_arm.padded().repeated().collect::<Vec<_>>())
+            .then(
+                match_arm
+                    .padded()
+                    .padded_by(comment.clone().repeated())
+                    .repeated()
+                    .collect::<Vec<_>>(),
+            )
             .then_ignore(just("}").padded())
             .map(|(vars, arms)| Instruction::Match { vars, arms });
 
@@ -148,10 +150,11 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .or(print)
             .then_ignore(just(';'));
 
-        comment
-            .or(instruction.padded())
+        instruction
+            .padded()
             .or(r#loop.padded())
             .or(r#match.padded())
+            .padded_by(comment.repeated())
             .repeated()
             .collect()
     })
