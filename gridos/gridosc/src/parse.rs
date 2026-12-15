@@ -42,6 +42,16 @@ pub enum Instruction {
     Loop {
         instructions: Vec<Instruction>,
     },
+    While {
+        vars: String,
+        patterns: Vec<String>,
+        instructions: Vec<Instruction>,
+    },
+    If {
+        vars: String,
+        patterns: Vec<String>,
+        instructions: Vec<Instruction>,
+    },
     Match {
         vars: String,
         arms: Vec<MatchArm>,
@@ -154,6 +164,48 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
                 instructions: instrs,
             });
 
+        let patterns = string.clone().separated_by(just("|").padded()).collect();
+
+        let r#while = text::ascii::keyword("while")
+            .ignore_then(
+                id.clone()
+                    .repeated()
+                    .at_least(1)
+                    .collect::<String>()
+                    .padded(),
+            )
+            .then_ignore(just("==").padded())
+            .then(patterns.clone())
+            .padded()
+            .then_ignore(just("{").padded())
+            .then(instructions.clone())
+            .then_ignore(just("}").padded())
+            .map(|((vars, patterns), instrs)| Instruction::While {
+                vars,
+                patterns,
+                instructions: instrs,
+            });
+
+        let r#if = text::ascii::keyword("if")
+            .ignore_then(
+                id.clone()
+                    .repeated()
+                    .at_least(1)
+                    .collect::<String>()
+                    .padded(),
+            )
+            .then_ignore(just("==").padded())
+            .then(patterns.clone())
+            .padded()
+            .then_ignore(just("{").padded())
+            .then(instructions.clone())
+            .then_ignore(just("}").padded())
+            .map(|((vars, patterns), instrs)| Instruction::If {
+                vars,
+                patterns,
+                instructions: instrs,
+            });
+
         let match_arm_block = just("{")
             .padded()
             .ignore_then(instructions.clone())
@@ -165,10 +217,7 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .then_ignore(just(",").padded())
             .map(|instr| vec![instr]);
 
-        let match_arm = string
-            .clone()
-            .separated_by(just("|").padded())
-            .collect()
+        let match_arm = patterns
             .then_ignore(just("=>").padded())
             .then(match_arm_block.or(match_arm_simple))
             .map(|(patterns, instrs)| MatchArm {
@@ -200,6 +249,8 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
         instruction_with_semicolon
             .padded()
             .or(r#loop.padded())
+            .or(r#while.padded())
+            .or(r#if.padded())
             .or(r#match.padded())
             .padded_by(comment.repeated())
             .repeated()

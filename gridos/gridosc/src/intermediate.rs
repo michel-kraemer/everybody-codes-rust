@@ -2,7 +2,7 @@ use anyhow::{Result, bail};
 use itertools::Itertools as _;
 use std::collections::{HashMap, HashSet};
 
-use crate::parse::{Instruction, Var};
+use crate::parse::{Instruction, MatchArm, Var};
 
 #[derive(Clone)]
 pub struct Statement {
@@ -45,6 +45,8 @@ fn collect_vars<'a>(ast: &'a [Instruction], vars: &mut HashMap<char, Var<'a>>) -
             Instruction::Put { .. } => {}
             Instruction::Print { .. } => {}
             Instruction::Loop { instructions } => collect_vars(instructions, vars)?,
+            Instruction::While { instructions, .. } => collect_vars(instructions, vars)?,
+            Instruction::If { instructions, .. } => collect_vars(instructions, vars)?,
             Instruction::Match { arms, .. } => {
                 for a in arms {
                     collect_vars(&a.instructions, vars)?;
@@ -245,6 +247,86 @@ fn eval<'a>(
                 ip.pop();
                 loop_start_ip.pop();
                 loop_end_ip.pop();
+                i += 1;
+            }
+
+            Instruction::While {
+                vars: match_vars,
+                patterns,
+                instructions,
+            } => {
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state: format!("{}_0", make_ip(ip, i)),
+                    write: None,
+                    r#move: None,
+                    comment: "while".to_string(),
+                });
+
+                let ipend = make_ip(ip, i + 1);
+
+                ip.push(i);
+
+                let mut body = instructions.clone();
+                body.push(Instruction::Continue);
+
+                result.extend(eval(
+                    &[Instruction::Loop {
+                        instructions: vec![
+                            Instruction::If {
+                                vars: match_vars.clone(),
+                                patterns: patterns.clone(),
+                                instructions: body,
+                            },
+                            Instruction::Break,
+                        ],
+                    }],
+                    ip,
+                    vars,
+                    Some(ipend),
+                    loop_start_ip,
+                    loop_end_ip,
+                )?);
+
+                ip.pop();
+
+                i += 1;
+            }
+
+            Instruction::If {
+                vars: match_vars,
+                patterns,
+                instructions,
+            } => {
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state: format!("{}_0", make_ip(ip, i)),
+                    write: None,
+                    r#move: None,
+                    comment: "if".to_string(),
+                });
+
+                let ipend = make_ip(ip, i + 1);
+
+                ip.push(i);
+                result.extend(eval(
+                    &[Instruction::Match {
+                        vars: match_vars.to_owned(),
+                        arms: vec![MatchArm {
+                            patterns: patterns.clone(),
+                            instructions: instructions.clone(),
+                        }],
+                    }],
+                    ip,
+                    vars,
+                    Some(ipend),
+                    loop_start_ip,
+                    loop_end_ip,
+                )?);
+                ip.pop();
+
                 i += 1;
             }
 
