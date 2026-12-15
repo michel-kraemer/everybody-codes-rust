@@ -281,7 +281,7 @@ fn rename_states(statements: &mut [Statement]) {
         if s.state != "START" {
             s.state = format!("{:0>p$}", names[s.state.as_str()], p = digits);
         }
-        if s.next_state != "STOP" {
+        if s.next_state != "STOP" && s.next_state != "START" {
             s.next_state = format!("{:0>p$}", names[s.next_state.as_str()], p = digits);
         }
     }
