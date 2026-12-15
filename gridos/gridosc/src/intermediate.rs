@@ -339,12 +339,13 @@ fn eval<'a>(
                     .map(|c| vars[&c].index)
                     .collect::<Vec<_>>();
 
-                let var_values = match_vars
+                let mut var_values = match_vars
                     .chars()
                     .map(|c| vars[&c].values.chars().collect::<Vec<_>>())
                     .collect::<Vec<_>>();
 
                 let mut match_masks = HashSet::new();
+                let mut used_values: Vec<HashSet<char>> = vec![HashSet::new(); var_values.len()];
                 for (j, a) in arms.iter().enumerate() {
                     for pattern in &a.patterns {
                         if pattern.len() != match_vars.len() {
@@ -357,6 +358,7 @@ fn eval<'a>(
                         let mut match_mask = vec!['*'; vars.len()];
                         for (k, c) in pattern.chars().enumerate() {
                             match_mask[var_indexes[k]] = c;
+                            used_values[k].insert(c);
                         }
                         let match_mask = String::from_iter(match_mask);
                         if !match_masks.insert(match_mask.clone()) {
@@ -374,6 +376,19 @@ fn eval<'a>(
                 }
 
                 let ipend = make_ip(ip, i + 1);
+
+                // simplify var_values
+                for (uv, vv) in used_values.iter().zip(var_values.iter_mut()) {
+                    if uv.len() == 1 {
+                        if uv.contains(&'_') {
+                            vv.clear();
+                            vv.push('!');
+                        } else if uv.contains(&'!') {
+                            vv.clear();
+                            vv.push('_');
+                        }
+                    }
+                }
 
                 for prod in var_values.into_iter().multi_cartesian_product() {
                     let mut match_mask = vec!['*'; vars.len()];
