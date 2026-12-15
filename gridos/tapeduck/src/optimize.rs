@@ -15,11 +15,13 @@ fn can_merge_write(
                 .zip(into.chars())
                 .enumerate()
                 .all(|(i, (a, b))| {
-                    (a == '*' || b == '*')
-                        // only if we didn't move the head at position i
+                    a == '*'
+                        || (b == '*'
+                        // only if the predecessor (i.e. into) didn't move the
+                        // head at position i
                         && into_move
                             .as_ref()
-                            .is_none_or(|m| m.chars().nth(i).unwrap() == 'S')
+                            .is_none_or(|m| m.chars().nth(i).unwrap() == 'S'))
                 })
         }
         (Some(from), None) => match into_move {
@@ -175,6 +177,12 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
                 }
                 for &p in &predecessors[i] {
                     if !seen[p] {
+                        // try to merge into as many predecessors as possible to
+                        // reduce the number of state transitions
+                        if can_merge(&statements[i], &statements[p]) {
+                            println!("merge");
+                            merge(statements[i].clone(), &mut statements[p]);
+                        }
                         queue.push_back(p);
                     }
                 }
