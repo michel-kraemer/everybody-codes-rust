@@ -1,0 +1,129 @@
+var A: ".|#-_";
+var B: ".|#-_" @ B;
+var C: ".|#-_" @ C;
+var D: ".|#-_" @ D;
+
+var E: ".|#-+_" @ E;
+
+loop {
+  loop {
+    loop {
+      while A == "." | "#" {
+        right A;
+        left B;
+        left C;
+        right D;
+      }
+
+      left A;
+      right B;
+      right C;
+      left D;
+
+      loop {
+        match A {
+          "#" => {
+            put B '#';
+            put C '#';
+            put D '#';
+          }
+          "_" | "|" => {
+            down A;
+            down B;
+            up C;
+            up D;
+            break;
+          }
+        }
+        left A;
+        right B;
+        right C;
+        left D;
+      }
+
+      right A;
+      left B;
+      left C;
+      right D;
+
+      if A == "-" {
+        break;
+      }
+    }
+
+    up A;
+    up B;
+    down C;
+    down D;
+    while A == "." | "#" {
+      up A;
+      up B;
+      down C;
+      down D;
+    }
+    down A;
+    down B;
+    up C;
+    up D;
+
+    right E;
+    right A;
+    right B;
+    right C;
+    right D;
+    while E == "-" {
+      right E;
+      right A;
+      right B;
+      right C;
+      right D;
+    }
+
+    if E == "_" {
+      break;
+    }
+  }
+
+  left E;
+  left A;
+  left B;
+  left C;
+  left D;
+  while E == "-" | "+" {
+    left E;
+    left A;
+    left B;
+    left C;
+    left D;
+  }
+
+  right E;
+  right A;
+  right B;
+  right C;
+  right D;
+  while E == "-" {
+    right E;
+    right A;
+    right B;
+    right C;
+    right D;
+  }
+
+  down E;
+  down A;
+  down B;
+  down C;
+  down D;
+  while E == "|" {
+    down E;
+    down A;
+    down B;
+    down C;
+    down D;
+  }
+
+  if E == "_" {
+    break;
+  }
+}

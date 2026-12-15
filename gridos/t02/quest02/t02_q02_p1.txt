@@ -1,0 +1,34 @@
+var A: ".|#";
+var B: ".|#" @ B;
+
+loop {
+  while A == "." | "#" {
+    right A;
+    left B;
+  }
+
+  left A;
+  right B;
+
+  loop {
+    match A {
+      "#" => {
+        put B '#';
+      }
+      "_"=> {
+        down A;
+        down B;
+        break;
+      }
+    }
+    left A;
+    right B;
+  }
+
+  right A;
+  left B;
+
+  if A == "_" {
+    break;
+  }
+}
