@@ -51,11 +51,13 @@ loop {
   - [Defining variables](#defining-variables)
   - [Moving heads](#moving-heads)
   - [Printing](#printing)
-  - [If statements](#if-statements)
-  - [Matching](#matching)
-  - [Loops](#loops)
-  - [While loops](#while-loops)
   - [Comments](#comments)
+  - [Control flow](#control-flow)
+    - [Conditions](#conditions)
+    - [If statements](#if-statements)
+    - [Matching](#matching)
+    - [Loops](#loops)
+    - [While loops](#while-loops)
 - [License](#license)
 
 ## Getting started
@@ -113,7 +115,7 @@ var A: "";
 
 Variable names must consist of exactly one uppercase ASCII letter (A-Z).
 
-The string after the variable name represents the variable's alphabet, i.e. all characters the read position may ever see. This is used to transparently generate 'else' branches in [`match`](#matching), [`if`](#if-statements), and [`while`](#while-loops) statements.
+The string after the variable name represents the variable's alphabet, i.e. all characters the read position may ever see. This is used to transparently generate 'else' branches in [`conditions`](#conditions) of [`match`](#matching), [`if`](#if-statements), and [`while`](#while-loops) statements.
 
 The following example defines a variable `B` with the possible characters `Q`, `U`, `A`, `C`, and `K`:
 
@@ -159,13 +161,17 @@ The `put` statement writes a single character into a variable (i.e into the grid
 put A 'C';
 ```
 
+Note that the character must be enclosed in single quotes.
+
 If you want to write a string (multiple characters at once), you can use the `print` statement:
 
 ```
 print "Hello";
 ```
 
-The statement automatically advances the variable's head to the right by 1 after each character.
+The statement automatically advances the variable's head to the right one step after each character.
+
+Note that strings must be enclosed in double quotes.
 
 You can clear the grid cell under the variable's head as follows:
 
@@ -179,25 +185,73 @@ Alternatively, put a space character into the variable:
 put A '_';
 ```
 
-### If statements
+### Comments
+
+Use the `#` character to place a comment:
+
+```
+# This is a comment
+```
+
+Everything after the `#` character until the end of the line will be treated as a comment.
+
+Comments can also be placed at the end of lines containing instructions:
+
+```
+put A '@';  # put '@' into the grid cell under variable A's head
+```
+
+### Control flow
+
+Control flow statements allow you to run instructions based on some condition.
+
+#### Conditions
+
+Since GridOS is very limited in terms of what can be matched, Tapeduck only supports equal-to conditions.
+
+The following condition compares the grid cell under the variable A's head with the character "#":
+
+```
+A == "#"
+```
+
+You may use the `|` operator to compare the variable to multiple characters:
+
+```
+A == "#" | "-" | "*"
+```
+
+You may also compare two variables simultaneously:
+
+```
+AB == "#-"
+```
+
+This condition matches if (and only if) `A` equals `#` and `B` equals `-`. There must be exactly as many characters on the right side of the comparison operator `==` as there are variables on the left. Otherwise, this is a syntax error.
+
+You may even compare multiple variables to multiple patterns as follows:
+
+```
+ACB == "#.-" | "#++"
+```
+
+This condition matches if `A` equals the `#` character and `C` and `B` equal `.` and `-` or `+` and `+`, respectively.
+
+#### If statements
 
 TODO if
 
-### Matching
+#### Matching
 
 TODO match
 
-### Loops
+#### Loops
 
 TODO loops, break, continue
 
-### While loops
+#### While loops
 
 TODO while
-
-### Comments
-
-TODO
 
 ## License
 
