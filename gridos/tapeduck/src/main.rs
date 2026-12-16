@@ -18,6 +18,7 @@ mod optimize;
 mod parse;
 
 #[derive(clap::Parser)]
+#[command(version, about, long_about = None)]
 struct Cli {
     path: String,
 
