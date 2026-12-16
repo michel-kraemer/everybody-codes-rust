@@ -6,7 +6,7 @@ It has a **nicer and more readable syntax** than pure GridOS code. Tapeduck prov
 
 In general, Tapeduck makes it slightly easier to solve GridOS quests, but there are a few caveats:
 
-- **Tapeduck it is no silver bullet!** It does not magically solve the puzzle for you nor does it generate the most optimized code anyone could ever come up with. You still have to do the thinking yourself: you have to find an approach, plan ahead, and decide which steps to take and in what order to pass all test cases and to get a reasonable score. The higher-level constructs provided by Tapeduck just relieve you from the burden of implementing them in pure GridOS over and over again. The code is also a bit more readable and perhaps easier to reason about, but that's about it.
+- **Tapeduck it is no silver bullet!** It does not magically solve the puzzle for you nor does it generate the most optimized code anyone could ever come up with. You still have to do the thinking yourself: you have to find an approach, plan ahead, and decide which steps to take to pass all test cases and to get a reasonable score. The higher-level constructs provided by Tapeduck just relieve you from the burden of implementing them in pure GridOS over and over again. The code is also a bit more readable and perhaps easier to reason about, but that's about it.
 
 - Also, even though the compiler has an optional optimization stage, **the generated code will never be able to compete with handwritten solutions** (in fact the non-optimized code is extremely verbose and slow). This is not and has never been the goal of the project. Instead, I developed Tapeduck out of curiosity (I love compiler construction!) and to be able to solve the GridOS quests quicker and in a more readable language.
 
@@ -69,7 +69,9 @@ loop {
 
 ## Getting started
 
-Create a new file `hello.txt` with the following contents:
+First download a binary for your platform from the [releases page](https://github.com/michel-kraemer/everybody-codes-rust/releases) or build the compiler yourself with `cargo build --release`.
+
+Then, create a new file `hello.txt` with the following contents:
 
 ```
 var W: "";
