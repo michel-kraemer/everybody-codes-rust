@@ -1,128 +1,90 @@
 var A: ".|#-_";
-var B: ".|#-_" @ B;
-var C: ".|#-_" @ C;
-var D: ".|#-_" @ D;
+var B: "" @ B;
+var C: "" @ C;
+var D: "" @ D;
 
-var E: ".|#-+_" @ E;
+var E: "+_" @ E;
 
 loop {
   loop {
     loop {
+      # look for center column
       while A == "." | "#" {
-        right A;
-        left B;
-        left C;
-        right D;
+        right AD;
+        left BC;
       }
 
-      left A;
-      right B;
-      right C;
-      left D;
-
+      # move A and B as well as D and C outwards and copy # characters
       loop {
+        left AD;
+        right BC;
+
         match A {
           "#" => {
             put B '#';
             put C '#';
             put D '#';
           }
+
           "_" | "|" => {
-            down A;
-            down B;
-            up C;
-            up D;
+            # We've reached the end of the tile. Go into next (AB) or previous
+            # row (DC) and move the heads inwards one step
+            down AB;
+            up CD;
+            right AD;
+            left BC;
             break;
           }
         }
-        left A;
-        right B;
-        right C;
-        left D;
       }
 
-      right A;
-      left B;
-      left C;
-      right D;
-
+      # check if we've processed all rows
       if A == "-" {
         break;
       }
     }
 
-    up A;
-    up B;
-    down C;
-    down D;
+    # move AB up and CD down until the end of the tile again
+    up AB;
+    down CD;
     while A == "." | "#" {
-      up A;
-      up B;
-      down C;
-      down D;
+      up AB;
+      down CD;
     }
-    down A;
-    down B;
-    up C;
-    up D;
+    down AB;
+    up CD;
 
-    right E;
-    right A;
-    right B;
-    right C;
-    right D;
+    # move all heads to the next tile to the right
+    right EABCD;
     while E == "-" {
-      right E;
-      right A;
-      right B;
-      right C;
-      right D;
+      right EABCD;
     }
 
+    # check if we've already processed all tiles in this row
     if E == "_" {
       break;
     }
   }
 
-  left E;
-  left A;
-  left B;
-  left C;
-  left D;
+  # move all heads to the left until we reach the left edge of the grid
+  left EABCD;
   while E == "-" | "+" {
-    left E;
-    left A;
-    left B;
-    left C;
-    left D;
+    left EABCD;
   }
 
-  right E;
-  right A;
-  right B;
-  right C;
-  right D;
+  # move the heads into the grid again
+  right EABCD;
   while E == "-" {
-    right E;
-    right A;
-    right B;
-    right C;
-    right D;
+    right EABCD;
   }
 
-  down E;
-  down A;
-  down B;
-  down C;
-  down D;
+  # move to the next tile to the bottom
+  down EABCD;
   while E == "|" {
-    down E;
-    down A;
-    down B;
-    down C;
-    down D;
+    down EABCD;
   }
 
+  # check if we've processed all rows
   if E == "_" {
     break;
   }
