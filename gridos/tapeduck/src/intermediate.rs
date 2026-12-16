@@ -66,9 +66,11 @@ fn make_ip(ip: &[usize], i: usize) -> String {
     result
 }
 
-fn move_mask(var: char, dir: char, vars: &HashMap<char, Var<'_>>) -> String {
+fn move_mask(move_vars: &str, dir: char, vars: &HashMap<char, Var<'_>>) -> String {
     let mut result = vec!['S'; vars.len()];
-    result[vars[&var].index] = dir;
+    for v in move_vars.chars() {
+        result[vars[&v].index] = dir;
+    }
     result.into_iter().collect()
 }
 
@@ -108,47 +110,47 @@ fn eval<'a>(
         match instr {
             Instruction::Var { .. } => {}
 
-            Instruction::Left { var } => {
+            Instruction::Left { vars: move_vars } => {
                 result.push(Statement {
                     state: make_ip(ip, i),
                     read: None,
                     next_state: make_ip(ip, i + 1),
                     write: None,
-                    r#move: Some(move_mask(*var, 'L', vars)),
-                    comment: format!("left {var}"),
+                    r#move: Some(move_mask(move_vars, 'L', vars)),
+                    comment: format!("left {move_vars}"),
                 });
                 i += 1;
             }
-            Instruction::Right { var } => {
+            Instruction::Right { vars: move_vars } => {
                 result.push(Statement {
                     state: make_ip(ip, i),
                     read: None,
                     next_state: make_ip(ip, i + 1),
                     write: None,
-                    r#move: Some(move_mask(*var, 'R', vars)),
-                    comment: format!("right {var}"),
+                    r#move: Some(move_mask(move_vars, 'R', vars)),
+                    comment: format!("right {move_vars}"),
                 });
                 i += 1;
             }
-            Instruction::Up { var } => {
+            Instruction::Up { vars: move_vars } => {
                 result.push(Statement {
                     state: make_ip(ip, i),
                     read: None,
                     next_state: make_ip(ip, i + 1),
                     write: None,
-                    r#move: Some(move_mask(*var, 'U', vars)),
-                    comment: format!("up {var}"),
+                    r#move: Some(move_mask(move_vars, 'U', vars)),
+                    comment: format!("up {move_vars}"),
                 });
                 i += 1;
             }
-            Instruction::Down { var } => {
+            Instruction::Down { vars: move_vars } => {
                 result.push(Statement {
                     state: make_ip(ip, i),
                     read: None,
                     next_state: make_ip(ip, i + 1),
                     write: None,
-                    r#move: Some(move_mask(*var, 'D', vars)),
-                    comment: format!("down {var}"),
+                    r#move: Some(move_mask(move_vars, 'D', vars)),
+                    comment: format!("down {move_vars}"),
                 });
                 i += 1;
             }
@@ -216,7 +218,7 @@ fn eval<'a>(
                         read: None,
                         next_state: make_ip(ip, i + 1),
                         write: Some(write_mask(*var, c, vars)),
-                        r#move: Some(move_mask(*var, 'R', vars)),
+                        r#move: Some(move_mask(&var.to_string(), 'R', vars)),
                         comment: format!("print {var} \"{c}\""),
                     });
                     i += 1;

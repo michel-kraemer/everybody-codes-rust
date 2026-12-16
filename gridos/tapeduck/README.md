@@ -111,6 +111,8 @@ The following example defines a new variable `A`:
 var A: "";
 ```
 
+Variable names must consist of exactly one uppercase ASCII letter (A-Z).
+
 The string after the variable name represents the variable's alphabet, i.e. all characters the read position may ever see. This is used to transparently generate 'else' branches in [`match`](#matching), [`if`](#if-statements), and [`while`](#while-loops) statements.
 
 The following example defines a variable `B` with the possible characters `Q`, `U`, `A`, `C`, and `K`:
@@ -134,13 +136,19 @@ var B: "QUACK" @ D;
 
 ### Moving heads
 
-Use the following statements to move a head/variable left, right, up, or down:
+Use the following statements to move a variable's head left, right, up, or down:
 
 ```
 left A;
 right A;
 up B;
 down C;
+```
+
+You may move multiple heads into the same direction with just one instruction:
+
+```
+down ABC;
 ```
 
 ### Printing

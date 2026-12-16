@@ -15,16 +15,16 @@ pub enum Instruction {
         start_at: char,
     },
     Left {
-        var: char,
+        vars: String,
     },
     Right {
-        var: char,
+        vars: String,
     },
     Up {
-        var: char,
+        vars: String,
     },
     Down {
-        var: char,
+        vars: String,
     },
     Break,
     Continue,
@@ -97,20 +97,44 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
         let comment = just("#").then_ignore(regex(r#"[^\n]*"#)).padded();
 
         let left = text::ascii::keyword("left")
-            .ignore_then(id.clone())
-            .map(|var| Instruction::Left { var });
+            .ignore_then(
+                id.clone()
+                    .repeated()
+                    .at_least(1)
+                    .collect::<String>()
+                    .padded(),
+            )
+            .map(|vars| Instruction::Left { vars });
 
         let right = text::ascii::keyword("right")
-            .ignore_then(id.clone())
-            .map(|var| Instruction::Right { var });
+            .ignore_then(
+                id.clone()
+                    .repeated()
+                    .at_least(1)
+                    .collect::<String>()
+                    .padded(),
+            )
+            .map(|vars| Instruction::Right { vars });
 
         let up = text::ascii::keyword("up")
-            .ignore_then(id.clone())
-            .map(|var| Instruction::Up { var });
+            .ignore_then(
+                id.clone()
+                    .repeated()
+                    .at_least(1)
+                    .collect::<String>()
+                    .padded(),
+            )
+            .map(|vars| Instruction::Up { vars });
 
         let down = text::ascii::keyword("down")
-            .ignore_then(id.clone())
-            .map(|var| Instruction::Down { var });
+            .ignore_then(
+                id.clone()
+                    .repeated()
+                    .at_least(1)
+                    .collect::<String>()
+                    .padded(),
+            )
+            .map(|vars| Instruction::Down { vars });
 
         let r#break = text::ascii::keyword("break")
             .ignored()
