@@ -2,13 +2,19 @@
 
 Tapeduck is a scripting language that compiles to instructions for [GridOS](https://everybody.codes/gridos/missions).
 
-**This project is still work in progress.**
+It has a **nicer and more readable syntax** than pure GridOS code. Tapeduck provides **higher-level constructs** such as `if`, `loop`, `match`, and `while` statements (see the [example](#example) below). Also, **there are no states!**
 
-**Please note, even though the compiler has an optimization stage, the generated code will never be able to compete with handwritten solutions. This is not the goal of this project. Instead, I developed this language out of curiosity and to be able to solve the GridOS quests more easily (i.e. without having to worry too much about how to name a state).**
+In general, Tapeduck makes it slightly easier to solve GridOS quests, but there are a few caveats:
+
+- **Tapeduck it is no silver bullet!** It does not magically solve the puzzle for you nor does it generate the most optimized code anyone could ever come up with. You still have to do the thinking yourself: you have to find an approach, plan ahead, and decide which steps to take and in what order to pass all test cases and to get a reasonable score. The higher-level constructs provided by Tapeduck just relieve you from the burden of implementing them in pure GridOS over and over again. The code is also a bit more readable and perhaps easier to reason about, but that's about it.
+
+- Also, even though the compiler has an optional optimization stage, **the generated code will never be able to compete with handwritten solutions** (in fact the non-optimized code is extremely verbose and slow). This is not and has never been the goal of the project. Instead, I developed Tapeduck out of curiosity (I love compiler construction!) and to be able to solve the GridOS quests quicker and in a more readable language.
+
+- **The project is in a very early stage.** Expect bugs, and expect things to break or fail. PRs (non-AI-based) are welcome of course! See the [contributing](#contributing) section below.
 
 ## Example
 
-The following script generates GridOS instructions to solve the second part of the [tutorial](https://everybody.codes/gridos/tutorial):
+The following Tapeduck script generates GridOS instructions to solve the sample quest from the [tutorial](https://everybody.codes/gridos/tutorial):
 
 ```
 var A: "QUACK";
@@ -58,6 +64,7 @@ loop {
     - [Matching](#matching)
     - [Loops](#loops)
     - [While loops](#while-loops)
+- [Why the name "Tapeduck"?](#why-the-name-tapeduck)
 - [License](#license)
 
 ## Getting started
@@ -80,9 +87,9 @@ Copy the compiler's output into GridPad and run it. It should print `Hello world
 
 ### Optimized output
 
-By default, the compiler runs in debug mode and does not optimize the output for number of states or lines.
+By default, the compiler runs in debug mode and does not optimize the output for number of states or lines. However, you can enable the optimization mode, which tries to merge states and to avoid unnecessary work.
 
-Use the `-O` parameter to specify the level of optimizations:
+Use the `-O` parameter to specify the level of optimization:
 
 ```shell
 tdc hello.txt -O2
@@ -105,7 +112,7 @@ Currently, there are two levels:
 
 ### Defining variables
 
-In a GridOS program, the first statement is always `HEADS`, which defines the read/write positions on the infinite grid. Similarly, in Tapeduck, you need to specify the variables you want to manipulate.
+In a GridOS program, the first statement is always `HEADS`. It defines the read/write positions on the infinite grid. Similarly, in Tapeduck, you need to specify the variables you want to manipulate.
 
 The following example defines a new variable `A`:
 
@@ -135,6 +142,8 @@ You may even position multiple variables at the same head:
 var A: "" @ D;
 var B: "QUACK" @ D;
 ```
+
+> Note: Make sure to specify the whole alphabet of all variables, especially during development of your program (you may remove symbols later when you refine it). The optional optimizer very aggressively prunes everything that is unused or not referenced, and if you fail to follow this advice, you may end up with a blank GridOS program.
 
 ### Moving heads
 
@@ -185,6 +194,8 @@ Alternatively, put a space character into the variable:
 put A '_';
 ```
 
+> Note: Just like in GridOS, the space character is represented by an underline `_`.
+
 ### Comments
 
 Use the `#` character to place a comment:
@@ -209,13 +220,13 @@ Control flow statements allow you to run instructions based on some condition.
 
 Since GridOS is very limited in terms of what can be matched, Tapeduck only supports equal-to conditions.
 
-The following condition compares the grid cell under the variable A's head with the character "#":
+The following condition compares the grid cell under variable A's head with the character `#`:
 
 ```
 A == "#"
 ```
 
-You may use the `|` operator to compare the variable to multiple characters:
+You may use the `|` operator to compare the variable to multiple characters (logical OR):
 
 ```
 A == "#" | "-" | "*"
@@ -237,22 +248,135 @@ ACB == "#.-" | "#++"
 
 This condition matches if `A` equals the `#` character and `C` and `B` equal `.` and `-` or `+` and `+`, respectively.
 
+> Note: Similarly to GridOS, you may use the `!` character to match a non-empty value, the `*` character to match any value, as well as `_` to match blank cells.
+
 #### If statements
 
-TODO if
+An if statement allows you to conditionally run instructions based on the contents of one or more variables.
+
+The following condition moves variable A's head to the right if the cell under it contains an `@` character:
+
+```
+if A == "@" {
+  right A;
+}
+```
+
+You may use arbitrary conditions with multiple variables and patterns (see [conditions](#conditions) above):
+
+```
+if AB == ".." | "##" {
+  down AB;
+}
+```
 
 #### Matching
 
-TODO match
+A match statement allows you to conditionally run instructions based on the contents of one or more variables. In contrast to simple [if statements](#if-statements), `match` allows you to specify multiple conditions and corresponding instructions.
+
+The following statement either moves variable A's head to the right if the cell under it already contains an `@` character or it writes this character into the cell (and then moves to the right, see [printing](#printing)).
+
+```
+match A {
+  "@" => {
+    right A;
+  }
+
+  "_" => {
+    print A "@";
+  }
+}
+```
+
+Similar to if statements, `match` allows multiple variables with arbitrary patterns. Just like described in the section on [conditions](#conditions), the number of characters in each pattern must match the number of variables. Otherwise, this is a syntax error. Also, the `|` operator can be used to match against multiple patterns at the same time:
+
+```
+match AB {
+  "@_" | "#_" => {
+    clear A;
+    right A;
+  }
+
+  "__" => {
+    right A;
+  }
+}
+```
+
+This statement clears the cell under A's head and moves it to the right if it contains an `@` or `#` character and B is blank, or it just moves to the right if the both cells are empty.
 
 #### Loops
 
-TODO loops, break, continue
+Use the `loop` statement to repeat instructions indefinitely:
+
+```
+loop {
+  right A;
+
+  # ... more instructions
+}
+```
+
+You can use the `break` keyword to literally break out of a loop which would otherwise run indefinitely. `break` is typically used together with [if](#if-statements) or [match](#matching) statements:
+
+```
+loop {
+  if A == "_" {
+    break;
+  }
+  right A;
+}
+```
+
+The `continue` statement allows you to jump back to the beginning of a loop and to skip any instruction that would follow:
+
+```
+loop {
+  match A {
+    "@" => {
+      print A "P";
+      continue;
+    }
+
+    "_" => {
+      break;
+    }
+  }
+
+  clear A;
+  right A;
+}
+```
+
+> Note: `break` and `continue` always refer to the innermost loop.
+
+> Note: In optimization mode, loops that don't contain a `break` statement will be removed entirely from the output as they are dangling (i.e. there is no path to the GridOS `STOP` state).
 
 #### While loops
 
-TODO while
+A while loop works just like a normal [loop](#loops) but with a [condition](#conditions) that decides when to exit the loop or if the loop should be executed at all.
+
+The following snippet is a typical pattern to rewind variable A's head to the beginning of a sequence of `#` characters:
+
+```
+while A == "#" {
+  left A;
+}
+right A;  # move back to the first '#' character
+```
+
+You can use `break` and `continue` statements in while loops too. See the section on [loops](#loops) for more information.
+
+## Why the name "Tapeduck"?
+
+GridOS simulates a Turing machine and a Turing machine has an infinitely sized tape. A *tape deck* (*e* instead of *u*) is a device to play back magnetic tapes (I still remember the old times when I used to play music cassettes on my stereo). Everybody Codes' logo is a *duck* and ducks often appear in the puzzle stories or in Easter eggs.
+
+## Contributing
+
+Pull requests are more than welcome! I accept bug fixes, new features, documentation improvements, etc. Any help is appreciated!
+
+**Please note that this repository has a strict non-AI policy** (see main [README](../../README.md) for more information). Any pull request generated with AI will be rejected.
 
 ## License
 
-Tapeduck is released under the **MIT license**. See the [LICENSE](LICENSE) file for more information.
+Tapeduck is released under the **MIT license**. See the [LICENSE](../../LICENSE) file for more information.
