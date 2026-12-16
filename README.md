@@ -1,7 +1,6 @@
 # Everybody Codes
 
-These are my solutions to the annual [Everybody Codes](https://everybody.codes/)
-challenge.
+These are my solutions to [Everybody Codes](https://everybody.codes/).
 
 ## Goals
 
