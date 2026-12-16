@@ -1,4 +1,4 @@
-name: CI
+name: Tapeduck CI
 
 on:
   pull_request:
