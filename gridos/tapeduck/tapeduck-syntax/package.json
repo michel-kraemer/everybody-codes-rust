@@ -1,0 +1,25 @@
+{
+  "name": "tapeduck-syntax",
+  "displayName": "Tapeduck Syntax",
+  "description": "Syntax highlighting for Tapeduck",
+  "version": "0.0.1",
+  "engines": {
+    "vscode": "^1.150.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [{
+      "id": "tapeduck",
+      "aliases": ["Tapeduck", "tapeduck"],
+      "extensions": [".td", ".tapeduck"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "tapeduck",
+      "scopeName": "source.tapeduck",
+      "path": "./syntaxes/tapeduck.tmLanguage.json"
+    }]
+  }
+}
