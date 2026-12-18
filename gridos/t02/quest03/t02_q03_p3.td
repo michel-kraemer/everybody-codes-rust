@@ -1,106 +1,145 @@
-var A: "><#@_v^O" @ A;
-var B: "><#@_v^O" @ B;
-var C: "><#@_v^O" @ C;
+var W: "" @ A; # writer
+var S: "_" @ D; # stack
 
-var D: "><#@_v^O" @ B;
+var A: "X_" @ B;
+var B: "X_" @ B;
 
-var E: "><#@_v^O" @ B;
-var F: "><#@_v^O" @ B;
+# mark tree top
+up W;
+put W 'X';
 
-up A;
-put A 'O';
+# move W to write position
+up W;
 
-up A;
-up A;
-print A "@";
+# clear row above stack so we can find the last row when moving B back down
+up S;
+clear S;
 
-loop {
-  while C == "<" | ">" {
-    left C;
-  }
-  right C;
-  right C;
+# move S to stack position
+down S;
+clear S;
 
-  loop {
-    while C == "<" | ">" | "#"  | "v" | "^" {
-      if BC == "><" {
-        print A "@";
+# count horizontally
+while A == "<" | ">" {
+  while A == "<" | ">" {
+    match AS {
+      # push to the stack whenever we see a '>' character
+      ">_" => {
+        put S '@';
       }
-      right BC;
+      ">@" => {
+        right S;
+        put S '@';
+      }
+
+      # if we see a '<' character and the stack is non-empty, print as many '@'
+      # characters as there are elements on the stack
+      "<@" => {
+        while S == "@" {
+          left S;
+        }
+        right S;
+
+        while S == "@" {
+          print W "@";
+          right S;
+        }
+        left S;
+      }
+
+      # if there is a '<' character but the stack is empty, do nothing
+      "<_" => {}
     }
-
-    left BC;
-    while B == "<" | ">" | "#" | "v" | "^" {
-      left BC;
-    }
-    right BC;
-    right C;
-
-    if C == "_" {
-      break;
-    }
+    right A;
   }
 
-  up BC;
-
-  while B == "_" {
-    right B;
-  }
-
-  while C == "_" {
-    left C;
-  }
-
-  if B == "O" {
-    break;
-  }
-}
-
-up F;
-
-loop {
+  # Move back A and clear stack at the same time. If the stack is non-empty,
+  # this will move it one step to the left, but that's OK.
+  left A;
   loop {
-    while E == "<" | ">" | "#"  | "v" | "^" {
-      if F == "@" {
+    match AS {
+      "<@" | ">@" => {
+        clear S;
+        left AS;
+      }
+      "<_" | ">_" => {
+        left A;
+      }
+      "_@" => {
+        clear S;
+        left S;
+      }
+      "__" => {
         break;
       }
-      if FE == "><" {
-        print A "@";
-      }
-      right EF;
     }
-    if F == "@" {
-      break;
-    }
-
-    left EF;
-    while E == "<" | ">" | "#" | "v" | "^" {
-      left EF;
-    }
-    right EF;
-    up F;
   }
 
-  while E == "<" | ">" | "#" | "v" | "^" {
-    left EF;
-  }
-  right EF;
-  put E 'P';
-  loop {
-    if F == "P" {
-      break;
-    }
-    down F;
-  }
-  up EF;
-  while E == "_" {
-    right EF;
-  }
-
-  if E == "O" {
-    break;
+  # move to the beginning of the next row
+  up A;
+  while A == "_" {
+    right A;
   }
 }
 
-left A;
-clear A;
+# count vertically
+while B == "<" | ">" {
+  while B == "<" | ">" {
+    match BS {
+      # push to the stack whenever we see a '<' character
+      "<_" => {
+        put S '@';
+      }
+      "<@" => {
+        right S;
+        put S '@';
+      }
+
+      # if we see a '>' character and the stack is non-empty, print as many '@'
+      # characters as there are elements on the stack
+      ">@" => {
+        while S == "@" {
+          left S;
+        }
+        right S;
+
+        while S == "@" {
+          print W "@";
+          right S;
+        }
+        left S;
+      }
+
+      # if there is a '>' character but the stack is empty, do nothing
+      ">_" => {}
+    }
+    up B;
+  }
+
+  # Move back B and clear stack at the same time. If the stack is non-empty,
+  # this will move it one step to the left, but that's OK.
+  down B;
+  loop {
+    match BS {
+      "<@" | ">@" => {
+        clear S;
+        left S;
+        down B;
+      }
+      "<_" | ">_" => {
+        down B;
+      }
+      "_@" => {
+        clear S;
+        left S;
+      }
+      "__" => {
+        break;
+      }
+    }
+  }
+
+  # move to the beginning of the next column
+  up B;
+  right B;
+}

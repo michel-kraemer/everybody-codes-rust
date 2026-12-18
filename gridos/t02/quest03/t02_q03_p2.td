@@ -1,144 +1,131 @@
-var A: "><#@_v^O" @ A;
-var B: "><#@_v^O" @ B;
-var C: "><#@_v^O" @ C;
+var W: "" @ A; # writer
+var S: "" @ D; # stack
 
-var D: "><#@_v^O" @ B;
+var A: "X_" @ B;
+var B: "X_" @ B;
 
-var E: "><#@_v^O" @ B;
-var F: "><#@_v^O" @ B;
+# mark tree top
+up W;
+put W 'X';
 
-up A;
-put A 'O';
+# move W to write position
+up W;
 
-up A;
-up A;
+# clear row above stack so we can find the last row when moving B back down
+up S;
+clear S;
 
-loop {
-  while C == "<" | ">" {
-    left C;
+# move S to stack position
+down S;
+clear S;
+
+# count horizontally
+while A == "<" | ">" {
+  while A == "<" | ">" {
+    match AS {
+      # push to the stack whenever we see a '>' character
+      ">_" => {
+        put S '@';
+      }
+      ">@" => {
+        right S;
+        put S '@';
+      }
+
+      # if we see a '<' character and the stack is non-empty, print '@' and pop
+      # from it
+      "<@" => {
+        print W "@";
+        clear S;
+        left S;
+      }
+
+      # if there is a '<' character but the stack is empty, do nothing
+      "<_" => {}
+    }
+    right A;
   }
-  right C;
-  right C;
 
+  # Move back A and clear stack at the same time. If the stack is non-empty,
+  # this will move it one step to the left, but that's OK.
+  left A;
   loop {
-    while C == "<" | ">" | "#"  | "v" | "^" {
-      if BC == "><" {
-        print A "@";
-        match B {
-          ">" => put B 'v',
-          "<" => put B '^',
-        }
-        match C {
-          ">" => put C 'v',
-          "<" => put C '^',
-        }
+    match AS {
+      "<@" | ">@" => {
+        clear S;
+        left AS;
       }
-      right BC;
-    }
-
-    left BC;
-    while B == "<" | ">" | "#" | "v" | "^" {
-      left BC;
-    }
-    right BC;
-    right C;
-
-    if C == "_" {
-      break;
-    }
-  }
-
-  up BC;
-
-  while B == "_" {
-    right B;
-  }
-
-  while C == "_" {
-    left C;
-  }
-
-  if B == "O" {
-    break;
-  }
-}
-
-loop {
-  while D == ">" | "<" | "v" | "^" {
-    match D {
-      "v" => {
-        put D '>';
+      "<_" | ">_" => {
+        left A;
       }
-      "^" => {
-        put D '<';
+      "_@" => {
+        clear S;
+        left S;
       }
-    }
-    right D;
-  }
-
-  left D;
-  while D == ">" | "<" {
-    left D;
-  }
-  up D;
-  while D == "_" {
-    right D;
-  }
-  if D == "O" {
-    break;
-  }
-}
-
-up F;
-
-loop {
-  loop {
-    while E == "<" | ">" | "#"  | "v" | "^" {
-      if F == "@" {
+      "__" => {
         break;
       }
-      if FE == "><" {
-        print A "@";
-        match E {
-          ">" => put E 'v',
-          "<" => put E '^',
-        }
-        match F {
-          ">" => put F 'v',
-          "<" => put F '^',
-        }
+    }
+  }
+
+  # move to the beginning of the next row
+  up A;
+  while A == "_" {
+    right A;
+  }
+}
+
+# count vertically
+while B == "<" | ">" {
+  while B == "<" | ">" {
+    match BS {
+      # push to the stack whenever we see a '<' character
+      "<_" => {
+        put S '@';
       }
-      right EF;
-    }
-    if F == "@" {
-      break;
-    }
+      "<@" => {
+        right S;
+        put S '@';
+      }
 
-    left EF;
-    while E == "<" | ">" | "#" | "v" | "^" {
-      left EF;
+      # if we see a '>' character and the stack is non-empty, print '@' and pop
+      # from it
+      ">@" => {
+        print W "@";
+        clear S;
+        left S;
+      }
+
+      # if there is a '>' character but the stack is empty, do nothing
+      ">_" => {}
     }
-    right EF;
-    up F;
+    up B;
   }
 
-  while E == "<" | ">" | "#" | "v" | "^" {
-    left EF;
-  }
-  right EF;
-  put E 'P';
+  # Move back B and clear stack at the same time. If the stack is non-empty,
+  # this will move it one step to the left, but that's OK.
+  down B;
   loop {
-    if F == "P" {
-      break;
+    match BS {
+      "<@" | ">@" => {
+        clear S;
+        left S;
+        down B;
+      }
+      "<_" | ">_" => {
+        down B;
+      }
+      "_@" => {
+        clear S;
+        left S;
+      }
+      "__" => {
+        break;
+      }
     }
-    down F;
-  }
-  up EF;
-  while E == "_" {
-    right EF;
   }
 
-  if E == "O" {
-    break;
-  }
+  # move to the beginning of the next column
+  up B;
+  right B;
 }
