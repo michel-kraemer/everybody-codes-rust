@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 
 use anyhow::{Result, bail};
 
-use crate::intermediate::Statement;
+use crate::{intermediate::Statement, parse::Var};
 
 fn can_merge_write(
     from: &Option<String>,
@@ -301,13 +301,69 @@ fn remove_comments(statements: &mut [Statement]) {
     }
 }
 
-pub fn optimize_intermediate(mut statements: Vec<Statement>, level: u16) -> Result<Vec<Statement>> {
+fn remove_unused_variables(vars: &mut HashMap<char, Var<'_>>, statements: &mut [Statement]) {
+    // sort variables by index
+    let mut sorted_vars = vars.clone().into_iter().collect::<Vec<_>>();
+    sorted_vars.sort_unstable_by_key(|v| v.1.index);
+
+    // determine which variables have actually been used
+    let mut seen = vec![false; vars.len()];
+    for s in statements.iter() {
+        for prop in [&s.read, &s.write].into_iter().flatten() {
+            for (r, s) in prop.chars().zip(seen.iter_mut()) {
+                if r != '*' {
+                    *s = true;
+                }
+            }
+        }
+        if let Some(r#move) = &s.r#move {
+            for (r, s) in r#move.chars().zip(seen.iter_mut()) {
+                if r != 'S' {
+                    *s = true;
+                }
+            }
+        }
+    }
+
+    // remove unused variables
+    let mut i = seen.iter();
+    sorted_vars.retain(|_| *i.next().unwrap());
+
+    // remove them from statements too
+    for s in statements.iter_mut() {
+        for prop in [&mut s.read, &mut s.r#move, &mut s.write]
+            .into_iter()
+            .flatten()
+        {
+            let mut j = seen.iter();
+            prop.retain(|_| *j.next().unwrap());
+        }
+    }
+
+    // reassign indexes
+    for (i, s) in sorted_vars.iter_mut().enumerate() {
+        s.1.index = i;
+    }
+
+    // update vars map
+    vars.clear();
+    for s in sorted_vars {
+        vars.insert(s.0, s.1);
+    }
+}
+
+pub fn optimize_intermediate(
+    vars: &mut HashMap<char, Var<'_>>,
+    mut statements: Vec<Statement>,
+    level: u16,
+) -> Result<Vec<Statement>> {
     if level > 0 {
         statements = merge_states(statements)?;
         remove_duplicates(&mut statements);
         rename_states(&mut statements);
     }
     if level > 1 {
+        remove_unused_variables(vars, &mut statements);
         remove_comments(&mut statements);
     }
     Ok(statements)

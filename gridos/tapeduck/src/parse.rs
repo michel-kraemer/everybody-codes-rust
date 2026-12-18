@@ -1,6 +1,6 @@
 use chumsky::prelude::*;
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Var<'a> {
     pub index: usize,
     pub values: &'a str,

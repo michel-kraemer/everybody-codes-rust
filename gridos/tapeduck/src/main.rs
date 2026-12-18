@@ -33,9 +33,9 @@ fn main() -> Result<()> {
 
     match parser().parse(&input).into_result() {
         Ok(ast) => {
-            let (vars, mut intermediate) = to_intermediate(&ast)?;
+            let (mut vars, mut intermediate) = to_intermediate(&ast)?;
             if let Some(level) = cli.optimize {
-                intermediate = optimize_intermediate(intermediate, level)?;
+                intermediate = optimize_intermediate(&mut vars, intermediate, level)?;
             }
             let result = codegen(vars, intermediate)?;
             print!("{result}");

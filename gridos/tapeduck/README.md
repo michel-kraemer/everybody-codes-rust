@@ -108,6 +108,7 @@ Currently, there are two levels:
 `-O2` Advanced optimizations:
 
 - All optimizations from level 1
+- Remove unused variables
 - Remove debug comments
 
 ## Language guide
