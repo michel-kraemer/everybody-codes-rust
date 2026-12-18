@@ -70,7 +70,7 @@ fn main() -> Result<()> {
                         }
                     ),
 
-                    RichReason::Custom(_) => todo!(),
+                    RichReason::Custom(msg) => msg.to_owned(),
                 };
 
                 Report::build(ReportKind::Error, e.span().into_range())

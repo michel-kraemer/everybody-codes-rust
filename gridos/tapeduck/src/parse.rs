@@ -150,12 +150,40 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
 
         let put = text::ascii::keyword("put")
             .ignore_then(id.clone())
-            .then(r#char.clone().padded())
+            .then(r#char.clone().padded().validate(|c, e, emitter| {
+                if c.is_whitespace() {
+                    emitter.emit(Rich::custom(
+                        e.span(),
+                        "Space characters cannot be put. Use '_' instead.",
+                    ));
+                }
+                if c == '*' || c == '!' {
+                    emitter.emit(Rich::custom(
+                        e.span(),
+                        "Wildcard characters ('*' or '!') cannot be put.",
+                    ));
+                }
+                c
+            }))
             .map(|(var, c)| Instruction::Put { var, c });
 
         let print = text::ascii::keyword("print")
             .ignore_then(id.clone())
-            .then(string.clone().padded())
+            .then(string.clone().padded().validate(|s, e, emitter| {
+                if s.chars().any(|c| c.is_whitespace()) {
+                    emitter.emit(Rich::custom(
+                        e.span(),
+                        "Space characters cannot be printed. Use '_' instead.",
+                    ));
+                }
+                if s.contains('*') || s.contains('!') {
+                    emitter.emit(Rich::custom(
+                        e.span(),
+                        "Wildcard characters ('*' or '!') cannot be printed.",
+                    ));
+                }
+                s
+            }))
             .map(|(var, message)| Instruction::Print { var, message });
 
         let var = text::ascii::keyword("var")
