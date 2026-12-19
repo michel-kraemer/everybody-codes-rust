@@ -95,6 +95,7 @@ fn main() -> Result<()> {
                     .print((&filename, Source::from(&input)))
                     .unwrap();
             }
+            std::process::exit(1);
         }
     };
 
