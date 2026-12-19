@@ -180,7 +180,6 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
                         // try to merge into as many predecessors as possible to
                         // reduce the number of state transitions
                         if can_merge(&statements[i], &statements[p]) {
-                            println!("merge");
                             merge(statements[i].clone(), &mut statements[p]);
                         }
                         queue.push_back(p);
