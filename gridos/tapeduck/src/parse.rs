@@ -258,20 +258,14 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
                 instructions: instrs,
             });
 
-        let match_arm_block = just("{")
-            .padded()
-            .ignore_then(instructions.clone())
-            .then_ignore(just("}").padded());
-
-        let match_arm_simple = instruction
-            .clone()
-            .padded()
-            .then_ignore(just(",").padded())
-            .map(|instr| vec![instr]);
-
         let match_arm = patterns
             .then_ignore(just("=>").padded())
-            .then(match_arm_block.or(match_arm_simple))
+            .then(
+                just("{")
+                    .padded()
+                    .ignore_then(instructions.clone())
+                    .then_ignore(just("}").padded()),
+            )
             .map(|(patterns, instrs)| MatchArm {
                 patterns,
                 instructions: instrs,
