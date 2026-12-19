@@ -1,79 +1,56 @@
 var A: "";
 var B: "";
-var C: "";
-var D: "";
-
-right B;
-down C;
-down D;
-right D;
+var C: "" @ D;
 
 put A '+';
-right A;
-right B;
-right C;
-right D;
 
+right ABC;
+down B;
+
+# right
 loop {
-  match ABCD {
-    "..@@" | "..@." | "..+@" => {
-      put A '+';
-      right A;
-      right B;
-      right C;
-      right D;
-    }
-
-    "...@" => {
-      put A '+';
-      down A;
-      down B;
-      down C;
-      down D;
-    }
-
-    ".@.." => {
-      put A '+';
-      put C '+';
-      right A;
-      right B;
-      right C;
-      right D;
-    }
-
-    "@@.." => {
-      put C '+';
-      right A;
-      right B;
-      right C;
-      right D;
-    }
-
-    "@..." => {
-      put C '+';
-      put D '+';
-      put B '+';
-      up A;
-      up B;
-      up C;
-      up D;
-      right A;
-      right B;
-      right C;
-      right D;
-    }
-
-    "._._" => {
-      put A '+';
-      down A;
-      down B;
-      down C;
-      down D;
-    }
-
-    ".___" => {
-      put A '+';
-      break;
+  # above
+  loop {
+    match ABC {
+      "!@!" => {
+        put A '+';
+        right ABC;
+      }
+      "!.!" => {
+        break;
+      }
     }
   }
+
+  # gap
+  put A '+';
+  put B '+';
+  put C '+';
+  right ABC;
+
+  if A == "_" {
+    break;
+  }
+
+  # below
+  loop {
+    match ABC {
+      "!@!" => {
+        put C '+';
+        right ABC;
+      }
+      "!.!" => {
+        break;
+      }
+    }
+  }
+
+  # gap
+  put A '+';
+  put B '+';
+  put C '+';
+  right ABC;
+
+  # it's not necessary to check if A is '_' because the number of gaps is
+  # always even
 }

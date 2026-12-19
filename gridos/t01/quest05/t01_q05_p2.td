@@ -1,140 +1,109 @@
 var A: "";
 var B: "";
 var C: "";
-var D: "";
-
-right B;
-down C;
-down D;
-right D;
 
 put A '+';
-right A;
-right B;
-right C;
-right D;
+
+right ABC;
+down BC;
+down C;
 
 # right
 loop {
-  match ABCD {
-    "..@@" | "..@." | "..+@" => {
-      put A '+';
-      right A;
-      right B;
-      right C;
-      right D;
-    }
-
-    "...@" => {
-      put A '+';
-      down A;
-      down B;
-      down C;
-      down D;
-    }
-
-    ".@.." => {
-      put A '+';
-      put C '+';
-      right A;
-      right B;
-      right C;
-      right D;
-    }
-
-    "@@.." => {
-      put C '+';
-      right A;
-      right B;
-      right C;
-      right D;
-    }
-
-    "@..." => {
-      put C '+';
-      put D '+';
-      put B '+';
-      up A;
-      up B;
-      up C;
-      up D;
-      right A;
-      right B;
-      right C;
-      right D;
-    }
-
-    "._._" => {
-      put A '+';
-      down A;
-      down B;
-      down C;
-      down D;
-      left A;
-      left B;
-      left C;
-      left D;
-      break;
+  # above
+  loop {
+    match ABC {
+      "!@!" => {
+        put A '+';
+        right ABC;
+      }
+      "!.!" => {
+        break;
+      }
     }
   }
+
+  # gap
+  put A '+';
+  put B '+';
+  put C '+';
+  right ABC;
+
+  if A == "_" {
+    break;
+  }
+
+  # below
+  loop {
+    match ABC {
+      "!@!" => {
+        put C '+';
+        right ABC;
+      }
+      "!.!" => {
+        break;
+      }
+    }
+  }
+
+  # gap
+  put A '+';
+  put B '+';
+  put C '+';
+  right ABC;
+
+  # it's not necessary to check if A is '_' because the number of gaps is
+  # always even
 }
+
+# turn 90°
+left ABC;
+down A;
+left BC;
+left C;
+down AB;
 
 # down
 loop {
-  match ABCD {
-    "@.@." | "@..." | "+.@." => {
-      put B '+';
-      down A;
-      down B;
-      down C;
-      down D;
-    }
-
-    "..@." => {
-      put B '+';
-      left A;
-      left B;
-      left C;
-      left D;
-    }
-
-    "...@" | "+..@" => {
-      put A '+';
-      put B '+';
-      down A;
-      down B;
-      down C;
-      down D;
-    }
-
-    ".@.@" => {
-      put A '+';
-      down A;
-      down B;
-      down C;
-      down D;
-    }
-
-    ".@.." => {
-      put A '+';
-      put C '+';
-      put D '+';
-      right A;
-      right B;
-      right C;
-      right D;
-      down A;
-      down B;
-      down C;
-      down D;
-    }
-
-    "..__" => {
-      put A '+';
-      put B '+';
-      left A;
-      put A '+';
-      break;
+  # right
+  loop {
+    match ABC {
+      "!@!" => {
+        put A '+';
+        down ABC;
+      }
+      "!.!" => {
+        break;
+      }
     }
   }
+
+  # gap
+  put A '+';
+  put B '+';
+  put C '+';
+  down ABC;
+
+  if A == "_" {
+    break;
+  }
+
+  # left
+  loop {
+    match ABC {
+      "!@!" => {
+        put C '+';
+        down ABC;
+      }
+      "!.!" => {
+        break;
+      }
+    }
+  }
+
+  # gap
+  put A '+';
+  put B '+';
+  put C '+';
+  down ABC;
 }
