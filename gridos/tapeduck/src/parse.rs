@@ -93,8 +93,30 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
         .delimited_by(just("'"), just("'"))
         .map(unescape_char);
 
-    recursive(|instructions| {
-        let comment = just("#").then_ignore(regex(r#"[^\n]*"#)).padded();
+    let comment = just("#").then_ignore(regex(r#"[^\n]*"#)).padded();
+
+    let var = text::ascii::keyword("var")
+        .ignore_then(id.clone())
+        .then_ignore(just(':'))
+        .then(string.clone().padded())
+        .then(just("@").ignore_then(id.clone()).or_not())
+        .then_ignore(just(';'))
+        .map(|((var, values), start_at)| Instruction::Var {
+            var,
+            values,
+            start_at: start_at.unwrap_or('A'),
+        });
+
+    let top_level_instruction = recursive(|instruction| {
+        let block = instruction
+            .or(var.clone().try_map(|_, span| {
+                Err(Rich::custom(
+                    span,
+                    "Variable declarations are only allowed at top level",
+                ))
+            }))
+            .repeated()
+            .collect();
 
         let left = text::ascii::keyword("left")
             .ignore_then(
@@ -186,31 +208,9 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             }))
             .map(|(var, message)| Instruction::Print { var, message });
 
-        let var = text::ascii::keyword("var")
-            .ignore_then(id.clone())
-            .then_ignore(just(':'))
-            .then(string.clone().padded())
-            .then(just("@").ignore_then(id.clone()).or_not())
-            .map(|((var, values), start_at)| Instruction::Var {
-                var,
-                values,
-                start_at: start_at.unwrap_or('A'),
-            });
-
-        let instruction = var
-            .or(left)
-            .or(right)
-            .or(up)
-            .or(down)
-            .or(r#break)
-            .or(r#continue)
-            .or(clear)
-            .or(put)
-            .or(print);
-
         let r#loop = text::ascii::keyword("loop")
             .ignore_then(just("{").padded())
-            .ignore_then(instructions.clone())
+            .ignore_then(block.clone())
             .then_ignore(just("}").padded())
             .map(|instrs| Instruction::Loop {
                 instructions: instrs,
@@ -230,7 +230,7 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .then(patterns.clone())
             .padded()
             .then_ignore(just("{").padded())
-            .then(instructions.clone())
+            .then(block.clone())
             .then_ignore(just("}").padded())
             .map(|((vars, patterns), instrs)| Instruction::While {
                 vars,
@@ -250,7 +250,7 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .then(patterns.clone())
             .padded()
             .then_ignore(just("{").padded())
-            .then(instructions.clone())
+            .then(block.clone())
             .then_ignore(just("}").padded())
             .map(|((vars, patterns), instrs)| Instruction::If {
                 vars,
@@ -263,7 +263,7 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .then(
                 just("{")
                     .padded()
-                    .ignore_then(instructions.clone())
+                    .ignore_then(block.clone())
                     .then_ignore(just("}").padded()),
             )
             .map(|(patterns, instrs)| MatchArm {
@@ -290,16 +290,29 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .then_ignore(just("}").padded())
             .map(|(vars, arms)| Instruction::Match { vars, arms });
 
-        let instruction_with_semicolon = instruction.then_ignore(just(';'));
+        let plain_instruction = left
+            .or(right)
+            .or(up)
+            .or(down)
+            .or(r#break)
+            .or(r#continue)
+            .or(clear)
+            .or(put)
+            .or(print)
+            .then_ignore(just(';'));
 
-        instruction_with_semicolon
+        plain_instruction
             .padded()
             .or(r#loop.padded())
             .or(r#while.padded())
             .or(r#if.padded())
             .or(r#match.padded())
-            .padded_by(comment.repeated())
-            .repeated()
-            .collect()
-    })
+            .padded_by(comment.clone().repeated())
+    });
+
+    var.padded()
+        .padded_by(comment.repeated())
+        .or(top_level_instruction)
+        .repeated()
+        .collect()
 }
