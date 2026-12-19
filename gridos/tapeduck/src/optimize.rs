@@ -301,7 +301,7 @@ fn remove_comments(statements: &mut [Statement]) {
     }
 }
 
-fn remove_unused_variables(vars: &mut HashMap<char, Var<'_>>, statements: &mut [Statement]) {
+fn remove_unused_variables(vars: &mut HashMap<char, Var>, statements: &mut [Statement]) {
     // sort variables by index
     let mut sorted_vars = vars.clone().into_iter().collect::<Vec<_>>();
     sorted_vars.sort_unstable_by_key(|v| v.1.index);
@@ -353,7 +353,7 @@ fn remove_unused_variables(vars: &mut HashMap<char, Var<'_>>, statements: &mut [
 }
 
 pub fn optimize_intermediate(
-    vars: &mut HashMap<char, Var<'_>>,
+    vars: &mut HashMap<char, Var>,
     mut statements: Vec<Statement>,
     level: u16,
 ) -> Result<Vec<Statement>> {

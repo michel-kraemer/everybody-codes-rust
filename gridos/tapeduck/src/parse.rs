@@ -1,9 +1,9 @@
 use chumsky::prelude::*;
 
 #[derive(Clone, Debug)]
-pub struct Var<'a> {
+pub struct Var {
     pub index: usize,
-    pub values: &'a str,
+    pub values: String,
     pub start_at: char,
 }
 
@@ -40,17 +40,17 @@ pub enum Instruction {
         message: String,
     },
     Loop {
-        instructions: Vec<Instruction>,
+        instructions: Vec<Spanned<Instruction>>,
     },
     While {
         vars: String,
         patterns: Vec<String>,
-        instructions: Vec<Instruction>,
+        instructions: Vec<Spanned<Instruction>>,
     },
     If {
         vars: String,
         patterns: Vec<String>,
-        instructions: Vec<Instruction>,
+        instructions: Vec<Spanned<Instruction>>,
     },
     Match {
         vars: String,
@@ -61,7 +61,7 @@ pub enum Instruction {
 #[derive(Clone, Debug)]
 pub struct MatchArm {
     pub patterns: Vec<String>,
-    pub instructions: Vec<Instruction>,
+    pub instructions: Vec<Spanned<Instruction>>,
 }
 
 fn unescape_char(s: &str) -> char {
@@ -84,7 +84,8 @@ fn unescape_str(s: &str) -> String {
     result
 }
 
-pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Rich<'a, char>>> {
+pub fn parser<'a>()
+-> impl Parser<'a, &'a str, Vec<Spanned<Instruction>>, extra::Err<Rich<'a, char>>> {
     let id = one_of('A'..='Z').padded().map(|c| c);
     let string = regex(r#"([^"\\]|\\.)*"#)
         .delimited_by(just("\""), just("\""))
@@ -109,12 +110,14 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
 
     let top_level_instruction = recursive(|instruction| {
         let block = instruction
-            .or(var.clone().try_map(|_, span| {
-                Err(Rich::custom(
-                    span,
+            .or(var.clone().validate(|v, e, emitter| {
+                emitter.emit(Rich::custom(
+                    e.span(),
                     "Variable declarations are only allowed at top level",
-                ))
+                ));
+                v
             }))
+            .spanned()
             .repeated()
             .collect();
 
@@ -310,9 +313,10 @@ pub fn parser<'a>() -> impl Parser<'a, &'a str, Vec<Instruction>, extra::Err<Ric
             .padded_by(comment.clone().repeated())
     });
 
-    var.padded()
+    var.spanned()
+        .padded()
         .padded_by(comment.repeated())
-        .or(top_level_instruction)
+        .or(top_level_instruction.spanned())
         .repeated()
         .collect()
 }

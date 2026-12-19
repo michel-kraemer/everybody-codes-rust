@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, path::PathBuf};
 
 use anyhow::Result;
 use ariadne::{Color, Fmt as _, Label, Report, ReportKind, Source};
@@ -29,11 +29,16 @@ struct Cli {
 fn main() -> Result<()> {
     let cli = Cli::parse();
 
-    let input = fs::read_to_string(cli.path)?;
+    let path = PathBuf::from(cli.path);
+    let input = fs::read_to_string(&path)?;
+    let filename = path.file_name().unwrap().to_string_lossy();
 
-    match parser().parse(&input).into_result() {
-        Ok(ast) => {
-            let (mut vars, mut intermediate) = to_intermediate(&ast)?;
+    match parser()
+        .parse(&input)
+        .into_result()
+        .and_then(|ast| to_intermediate(&ast).map_err(|e| vec![e]))
+    {
+        Ok((mut vars, mut intermediate)) => {
             if let Some(level) = cli.optimize {
                 intermediate = optimize_intermediate(&mut vars, intermediate, level)?;
             }
@@ -73,10 +78,10 @@ fn main() -> Result<()> {
                     RichReason::Custom(msg) => msg.to_owned(),
                 };
 
-                Report::build(ReportKind::Error, e.span().into_range())
+                Report::build(ReportKind::Error, (&filename, e.span().into_range()))
                     .with_message(message)
-                    .with_label(
-                        Label::new(e.span().into_range()).with_message(match e.reason() {
+                    .with_label(Label::new((&filename, e.span().into_range())).with_message(
+                        match e.reason() {
                             RichReason::Custom(msg) => msg.clone(),
                             _ => format!(
                                 "Unexpected {}",
@@ -84,10 +89,10 @@ fn main() -> Result<()> {
                                     .map(|c| format!("token {}", c.fg(Color::Red)))
                                     .unwrap_or_else(|| "end of input".to_string())
                             ),
-                        }),
-                    )
+                        },
+                    ))
                     .finish()
-                    .print(Source::from(&input))
+                    .print((&filename, Source::from(&input)))
                     .unwrap();
             }
         }

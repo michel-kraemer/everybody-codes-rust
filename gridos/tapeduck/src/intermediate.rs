@@ -1,4 +1,4 @@
-use anyhow::{Result, bail};
+use chumsky::{error::Rich, span::Spanned};
 use itertools::Itertools as _;
 use std::collections::{HashMap, HashSet};
 
@@ -14,42 +14,59 @@ pub struct Statement {
     pub comment: String,
 }
 
-fn collect_vars<'a>(ast: &'a [Instruction], vars: &mut HashMap<char, Var<'a>>) -> Result<()> {
+type Result<R> = std::result::Result<R, Rich<'static, char>>;
+
+fn check(ast: &[Spanned<Instruction>], vars: &mut HashMap<char, Var>) -> Result<()> {
     for i in ast {
-        match i {
+        match &i.inner {
             Instruction::Var {
                 var,
                 values,
                 start_at,
             } => {
                 if vars.contains_key(var) {
-                    bail!("Duplicate variable: {var}");
+                    return Err(Rich::custom(i.span, format!("Duplicate variable: {var}")));
                 }
                 let index = vars.len();
                 vars.insert(
                     *var,
                     Var {
                         index,
-                        values,
+                        values: values.to_owned(),
                         start_at: *start_at,
                     },
                 );
             }
-            Instruction::Left { .. } => {}
-            Instruction::Right { .. } => {}
-            Instruction::Up { .. } => {}
-            Instruction::Down { .. } => {}
+
+            Instruction::Left { vars: instr_vars }
+            | Instruction::Right { vars: instr_vars }
+            | Instruction::Up { vars: instr_vars }
+            | Instruction::Down { vars: instr_vars } => {
+                for v in instr_vars.chars() {
+                    if !vars.contains_key(&v) {
+                        return Err(Rich::custom(i.span, format!("Unknown variable: {v}")));
+                    }
+                }
+            }
+
             Instruction::Break => {}
             Instruction::Continue => {}
-            Instruction::Clear { .. } => {}
-            Instruction::Put { .. } => {}
-            Instruction::Print { .. } => {}
-            Instruction::Loop { instructions } => collect_vars(instructions, vars)?,
-            Instruction::While { instructions, .. } => collect_vars(instructions, vars)?,
-            Instruction::If { instructions, .. } => collect_vars(instructions, vars)?,
+
+            Instruction::Clear { var }
+            | Instruction::Put { var, .. }
+            | Instruction::Print { var, .. } => {
+                if !vars.contains_key(var) {
+                    return Err(Rich::custom(i.span, format!("Unknown variable: {var}")));
+                }
+            }
+
+            Instruction::Loop { instructions }
+            | Instruction::While { instructions, .. }
+            | Instruction::If { instructions, .. } => check(instructions, vars)?,
+
             Instruction::Match { arms, .. } => {
                 for a in arms {
-                    collect_vars(&a.instructions, vars)?;
+                    check(&a.instructions, vars)?;
                 }
             }
         }
@@ -66,7 +83,7 @@ fn make_ip(ip: &[usize], i: usize) -> String {
     result
 }
 
-fn move_mask(move_vars: &str, dir: char, vars: &HashMap<char, Var<'_>>) -> String {
+fn move_mask(move_vars: &str, dir: char, vars: &HashMap<char, Var>) -> String {
     let mut result = vec!['S'; vars.len()];
     for v in move_vars.chars() {
         result[vars[&v].index] = dir;
@@ -74,7 +91,7 @@ fn move_mask(move_vars: &str, dir: char, vars: &HashMap<char, Var<'_>>) -> Strin
     result.into_iter().collect()
 }
 
-fn write_mask(var: char, c: char, vars: &HashMap<char, Var<'_>>) -> String {
+fn write_mask(var: char, c: char, vars: &HashMap<char, Var>) -> String {
     let mut result = vec!['*'; vars.len()];
     result[vars[&var].index] = c;
     result.into_iter().collect()
@@ -95,10 +112,10 @@ fn match_mask_matches(prev_mask: &str, mask: &str) -> bool {
     true
 }
 
-fn eval<'a>(
-    ast: &[Instruction],
+fn eval(
+    ast: &[Spanned<Instruction>],
     ip: &mut Vec<usize>,
-    vars: &HashMap<char, Var<'a>>,
+    vars: &HashMap<char, Var>,
     next_ip: Option<String>,
     loop_start_ip: &mut Vec<String>,
     loop_end_ip: &mut Vec<String>,
@@ -107,7 +124,7 @@ fn eval<'a>(
 
     let mut i = 0;
     for instr in ast {
-        match instr {
+        match &instr.inner {
             Instruction::Var { .. } => {}
 
             Instruction::Left { vars: move_vars } => {
@@ -121,6 +138,7 @@ fn eval<'a>(
                 });
                 i += 1;
             }
+
             Instruction::Right { vars: move_vars } => {
                 result.push(Statement {
                     state: make_ip(ip, i),
@@ -132,6 +150,7 @@ fn eval<'a>(
                 });
                 i += 1;
             }
+
             Instruction::Up { vars: move_vars } => {
                 result.push(Statement {
                     state: make_ip(ip, i),
@@ -143,6 +162,7 @@ fn eval<'a>(
                 });
                 i += 1;
             }
+
             Instruction::Down { vars: move_vars } => {
                 result.push(Statement {
                     state: make_ip(ip, i),
@@ -167,7 +187,10 @@ fn eval<'a>(
                     });
                     i += 1;
                 } else {
-                    bail!("break can only be used inside a loop");
+                    return Err(Rich::custom(
+                        instr.span,
+                        "break can only be used inside a loop",
+                    ));
                 }
             }
 
@@ -183,7 +206,10 @@ fn eval<'a>(
                     });
                     i += 1;
                 } else {
-                    bail!("continue can only be used inside a loop");
+                    return Err(Rich::custom(
+                        instr.span,
+                        "continue can only be used inside a loop",
+                    ));
                 }
             }
 
@@ -271,19 +297,25 @@ fn eval<'a>(
                 ip.push(i);
 
                 let mut body = instructions.clone();
-                body.push(Instruction::Continue);
+                body.push(Spanned::new(Instruction::Continue, instr.span));
 
                 result.extend(eval(
-                    &[Instruction::Loop {
-                        instructions: vec![
-                            Instruction::If {
-                                vars: match_vars.clone(),
-                                patterns: patterns.clone(),
-                                instructions: body,
-                            },
-                            Instruction::Break,
-                        ],
-                    }],
+                    &[Spanned::new(
+                        Instruction::Loop {
+                            instructions: vec![
+                                Spanned::new(
+                                    Instruction::If {
+                                        vars: match_vars.clone(),
+                                        patterns: patterns.clone(),
+                                        instructions: body,
+                                    },
+                                    instr.span,
+                                ),
+                                Spanned::new(Instruction::Break, instr.span),
+                            ],
+                        },
+                        instr.span,
+                    )],
                     ip,
                     vars,
                     Some(ipend),
@@ -314,13 +346,16 @@ fn eval<'a>(
 
                 ip.push(i);
                 result.extend(eval(
-                    &[Instruction::Match {
-                        vars: match_vars.to_owned(),
-                        arms: vec![MatchArm {
-                            patterns: patterns.clone(),
-                            instructions: instructions.clone(),
-                        }],
-                    }],
+                    &[Spanned::new(
+                        Instruction::Match {
+                            vars: match_vars.to_owned(),
+                            arms: vec![MatchArm {
+                                patterns: patterns.clone(),
+                                instructions: instructions.clone(),
+                            }],
+                        },
+                        instr.span,
+                    )],
                     ip,
                     vars,
                     Some(ipend),
@@ -351,11 +386,14 @@ fn eval<'a>(
                 for (j, a) in arms.iter().enumerate() {
                     for pattern in &a.patterns {
                         if pattern.len() != match_vars.len() {
-                            bail!(
-                                "Invalid pattern length. Expected {} characters. Found {} characters.",
-                                match_vars.len(),
-                                pattern.len()
-                            );
+                            return Err(Rich::custom(
+                                instr.span,
+                                format!(
+                                    "Invalid pattern length. Expected {} characters. Found {} characters.",
+                                    match_vars.len(),
+                                    pattern.len()
+                                ),
+                            ));
                         }
                         let mut match_mask = vec!['*'; vars.len()];
                         for (k, c) in pattern.chars().enumerate() {
@@ -364,7 +402,10 @@ fn eval<'a>(
                         }
                         let match_mask = String::from_iter(match_mask);
                         if !match_masks.insert(match_mask.clone()) {
-                            bail!("Duplicate match pattern: {pattern}");
+                            return Err(Rich::custom(
+                                instr.span,
+                                format!("Duplicate match pattern: {pattern}"),
+                            ));
                         }
                         result.push(Statement {
                             state: make_ip(ip, i),
@@ -448,9 +489,11 @@ fn eval<'a>(
     Ok(result)
 }
 
-pub fn to_intermediate(ast: &[Instruction]) -> Result<(HashMap<char, Var<'_>>, Vec<Statement>)> {
+pub fn to_intermediate(
+    ast: &[Spanned<Instruction>],
+) -> Result<(HashMap<char, Var>, Vec<Statement>)> {
     let mut vars = HashMap::new();
-    collect_vars(ast, &mut vars)?;
+    check(ast, &mut vars)?;
 
     let mut statements = Vec::new();
     statements.push(Statement {
