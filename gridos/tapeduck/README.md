@@ -23,12 +23,12 @@ loop {
   # convert characters to lowercase
   loop {
     match A {
-      "Q" => print A "q",
-      "U" => print A "u",
-      "A" => print A "a",
-      "C" => print A "c",
-      "K" => print A "k",
-      "_" => break,
+      "Q" => { print A "q"; }
+      "U" => { print A "u"; }
+      "A" => { print A "a"; }
+      "C" => { print A "c"; }
+      "K" => { print A "k"; }
+      "_" => { break; }
     }
   }
 
