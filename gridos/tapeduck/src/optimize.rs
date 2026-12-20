@@ -189,11 +189,19 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
         }
     }
 
-    Ok(result
-        .into_iter()
-        .rev()
-        .map(|i| std::mem::replace(&mut statements[i], EMTPY.clone()))
-        .collect())
+    // restore order of statements
+    result.sort_unstable();
+
+    // select remaining elements by index
+    let mut filtered_statements = Vec::with_capacity(result.len());
+    let mut last_i = 0;
+    let mut si = statements.into_iter();
+    for i in result {
+        filtered_statements.push(si.nth(i - last_i).unwrap());
+        last_i = i + 1;
+    }
+
+    Ok(filtered_statements)
 }
 
 fn remove_duplicates(statements: &mut Vec<Statement>) {
