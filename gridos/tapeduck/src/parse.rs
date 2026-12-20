@@ -407,10 +407,10 @@ where
 
 #[cfg(test)]
 mod tests {
-    use chumsky::{Parser as _, input::Input};
+    use chumsky::{Parser as _, error::Rich, input::Input};
     use insta::assert_yaml_snapshot;
 
-    use super::{Instruction, Span, lexer, parser};
+    use super::{Instruction, Span, Token, lexer, parser};
 
     #[test]
     fn lexer_empty() {
@@ -585,7 +585,7 @@ mod tests {
         assert_yaml_snapshot!(tokens);
     }
 
-    fn parse_str(src: &str) -> Vec<(Instruction, Span)> {
+    fn parse_str(src: &str) -> Result<Vec<(Instruction, Span)>, Vec<Rich<'_, Token>>> {
         let tokens = lexer().parse(src).unwrap();
         parser()
             .parse(
@@ -593,55 +593,123 @@ mod tests {
                     .as_slice()
                     .map((src.len()..src.len()).into(), |(t, s)| (t, s)),
             )
-            .unwrap()
+            .into_result()
+            .map_err(|errs| errs.into_iter().map(|e| e.into_owned()).collect())
     }
 
     #[test]
     fn parser_instructions() {
         let src = r#"var A: "+_"; left A; right A; up A; down A; clear A; put A '_'; print A "+";"#;
         let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions);
+        assert_yaml_snapshot!(instructions.unwrap());
     }
 
     #[test]
     fn parser_instructions_multiple() {
         let src = r#"var A: "+_"; var B: "+_"; left AB; right AB; up AB; down AB;"#;
         let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions);
+        assert_yaml_snapshot!(instructions.unwrap());
     }
 
     #[test]
     fn parser_loop() {
         let src = r#"var A: "+_"; loop { put A '_'; break; }"#;
         let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions);
+        assert_yaml_snapshot!(instructions.unwrap());
     }
 
     #[test]
     fn parser_while() {
         let src = r#"var A: "+_"; while A == "+" { clear A; up A; }"#;
         let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions);
+        assert_yaml_snapshot!(instructions.unwrap());
     }
 
     #[test]
     fn parser_while_multiple_patterns() {
         let src = r#"var A: "+_@"; while A == "+" | "@" { clear A; up A; }"#;
         let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions);
+        assert_yaml_snapshot!(instructions.unwrap());
     }
 
     #[test]
     fn parser_if() {
         let src = r#"var A: "+_@"; if A == "+" | "@" { clear A; up A; }"#;
         let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions);
+        assert_yaml_snapshot!(instructions.unwrap());
     }
 
     #[test]
     fn parser_match() {
         let src = r#"var A: "+_@"; match A { "+" | "@" => { clear A; up A; } }"#;
         let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions);
+        assert_yaml_snapshot!(instructions.unwrap());
+    }
+
+    #[test]
+    fn nested_var_decl() {
+        let src = r#"loop { var A: "+_@"; }"#;
+        let Err(e) = parse_str(src) else {
+            panic!("error expected")
+        };
+        assert_eq!(e.len(), 1);
+        assert_eq!(
+            e[0].to_string(),
+            "Variable declarations are only allowed at top level"
+        );
+    }
+
+    #[test]
+    fn space_in_put() {
+        let src = r#"put A ' ';"#;
+        let Err(e) = parse_str(src) else {
+            panic!("error expected")
+        };
+        assert_eq!(e.len(), 1);
+        assert_eq!(
+            e[0].to_string(),
+            "Space characters cannot be put. Use '_' instead."
+        );
+    }
+
+    #[test]
+    fn wildcard_in_put() {
+        for src in [r#"put A '!';"#, r#"put A '*';"#] {
+            let Err(e) = parse_str(src) else {
+                panic!("error expected")
+            };
+            assert_eq!(e.len(), 1);
+            assert_eq!(
+                e[0].to_string(),
+                "Wildcard characters ('*' or '!') cannot be put."
+            );
+        }
+    }
+
+    #[test]
+    fn space_in_print() {
+        let src = r#"print A " ";"#;
+        let Err(e) = parse_str(src) else {
+            panic!("error expected")
+        };
+        assert_eq!(e.len(), 1);
+        assert_eq!(
+            e[0].to_string(),
+            "Space characters cannot be printed. Use '_' instead."
+        );
+    }
+
+    #[test]
+    fn wildcard_in_print() {
+        for src in [r#"print A "!";"#, r#"print A "*";"#] {
+            let Err(e) = parse_str(src) else {
+                panic!("error expected")
+            };
+            assert_eq!(e.len(), 1);
+            assert_eq!(
+                e[0].to_string(),
+                "Wildcard characters ('*' or '!') cannot be printed."
+            );
+        }
     }
 }
