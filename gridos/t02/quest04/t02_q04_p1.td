@@ -1,37 +1,46 @@
-var A: "=|V_";
-var B: "=|V_";
+var A: "V";
+var B: "V_";
 
 down B;
 
 loop {
+  # find fringe
   while B == "|" {
     down B;
   }
-  while A == "=" | "|" {
+
+  # move A and B down until for as many steps as there are plain symbols
+  down A;
+  while A == "|" {
     down AB;
   }
-  up B;
+
+  # clear fringe to the bottom
   while B == "V" {
     clear B;
     down B;
   }
 
-  while A == "_" | "V" | "|" {
-    up A;
+  # move up until A reaches a blank character
+  while A == "!" {
+    up AB;
   }
-  while B == "_" | "V" | "|" {
-    up B;
-  }
-  right AB;
-  down B;
+  down A;
 
-  while B == "_" {
-    if A == "_" {
-      break;
-    }
-    right AB;
-  }
+  # move to the right and check if we've reached the end of the chain
+  right AB;
   if A == "_" {
     break;
+  }
+
+  # move B up too until it reaches the chain ('=' character)
+  while B == "_" {
+    up B;
+  }
+
+  # move to the right until the next decoration
+  down B;
+  while B == "_" {
+    right AB;
   }
 }
