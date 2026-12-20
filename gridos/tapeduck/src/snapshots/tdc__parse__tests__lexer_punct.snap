@@ -1,0 +1,24 @@
+---
+source: src/parse.rs
+expression: tokens
+---
+- - Punct: "{"
+  - start: 0
+    end: 1
+    context: ~
+- - Punct: "}"
+  - start: 1
+    end: 2
+    context: ~
+- - Punct: ;
+  - start: 2
+    end: 3
+    context: ~
+- - Punct: ":"
+  - start: 3
+    end: 4
+    context: ~
+- - Punct: "@"
+  - start: 4
+    end: 5
+    context: ~

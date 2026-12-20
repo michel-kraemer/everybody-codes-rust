@@ -1,13 +1,77 @@
-use chumsky::prelude::*;
+use std::fmt::{Display, Formatter};
 
-#[derive(Clone, Debug)]
-pub struct Var {
-    pub index: usize,
-    pub values: String,
-    pub start_at: char,
+use chumsky::{input::ValueInput, prelude::*};
+
+pub type Span = SimpleSpan;
+pub type Spanned<T> = (T, Span);
+
+/// An operator token
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(serde::Serialize))]
+pub enum Operator {
+    Equals,
+    MatchArrow,
+    Or,
 }
 
+/// A lexer token
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(serde::Serialize))]
+pub enum Token {
+    Var,
+    Left,
+    Right,
+    Up,
+    Down,
+    Break,
+    Continue,
+    Clear,
+    Put,
+    Print,
+    Loop,
+    While,
+    If,
+    Match,
+    Id(char),
+    Str(String),
+    Char(char),
+    Op(Operator),
+    Punct(char),
+}
+
+impl Display for Token {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Token::Var => write!(f, "var"),
+            Token::Left => write!(f, "left"),
+            Token::Right => write!(f, "right"),
+            Token::Up => write!(f, "up"),
+            Token::Down => write!(f, "down"),
+            Token::Break => write!(f, "break"),
+            Token::Continue => write!(f, "continue"),
+            Token::Clear => write!(f, "clear"),
+            Token::Put => write!(f, "put"),
+            Token::Print => write!(f, "print"),
+            Token::Loop => write!(f, "loop"),
+            Token::While => write!(f, "while"),
+            Token::If => write!(f, "if"),
+            Token::Match => write!(f, "match"),
+            Token::Id(id) => write!(f, "{id}"),
+            Token::Str(str) => write!(f, "{str}"),
+            Token::Char(c) => write!(f, "{c}"),
+            Token::Op(operator) => match operator {
+                Operator::Equals => write!(f, "=="),
+                Operator::MatchArrow => write!(f, "=>"),
+                Operator::Or => write!(f, "|"),
+            },
+            Token::Punct(p) => write!(f, "{p}"),
+        }
+    }
+}
+
+/// An instruction from the Tapeduck language
 #[derive(Clone, Debug)]
+#[cfg_attr(test, derive(serde::Serialize))]
 pub enum Instruction {
     Var {
         var: char,
@@ -58,20 +122,28 @@ pub enum Instruction {
     },
 }
 
+/// An arm of a `match` statement
 #[derive(Clone, Debug)]
+#[cfg_attr(test, derive(serde::Serialize))]
 pub struct MatchArm {
+    /// The patterns to match against
     pub patterns: Vec<String>,
+
+    /// The instructions to execute if the patterns match
     pub instructions: Vec<Spanned<Instruction>>,
 }
 
+/// Parse a possibly escaped character in the given string
 fn unescape_char(s: &str) -> char {
-    let mut c = s.chars().next().unwrap();
+    let mut i = s.chars();
+    let mut c = i.next().unwrap();
     if c == '\\' {
-        c = s.chars().next().unwrap();
+        c = i.next().unwrap();
     }
     c
 }
 
+/// Convert escape characters in the given string to actual characters
 fn unescape_str(s: &str) -> String {
     let mut result = String::new();
     let mut chars = s.chars();
@@ -84,239 +156,492 @@ fn unescape_str(s: &str) -> String {
     result
 }
 
-pub fn parser<'a>()
--> impl Parser<'a, &'a str, Vec<Spanned<Instruction>>, extra::Err<Rich<'a, char>>> {
-    let id = one_of('A'..='Z').padded().map(|c| c);
+pub fn lexer<'a>() -> impl Parser<'a, &'a str, Vec<Spanned<Token>>, extra::Err<Rich<'a, char>>> {
+    let id = one_of('A'..='Z').map(Token::Id);
+
     let string = regex(r#"([^"\\]|\\.)*"#)
         .delimited_by(just("\""), just("\""))
-        .map(unescape_str);
+        .map(unescape_str)
+        .map(Token::Str);
+
     let r#char = regex(r#"[^'\\]|\\."#)
         .delimited_by(just("'"), just("'"))
-        .map(unescape_char);
+        .map(unescape_char)
+        .map(Token::Char);
 
-    let comment = just("#").then_ignore(regex(r#"[^\n]*"#)).padded();
+    let operator = choice((
+        just("==").to(Token::Op(Operator::Equals)),
+        just("=>").to(Token::Op(Operator::MatchArrow)),
+        just("|").to(Token::Op(Operator::Or)),
+    ));
 
-    let var = text::ascii::keyword("var")
-        .ignore_then(id.clone())
-        .then_ignore(just(':'))
-        .then(string.clone().padded())
-        .then(just("@").ignore_then(id.clone()).or_not())
-        .then_ignore(just(';'))
-        .map(|((var, values), start_at)| Instruction::Var {
-            var,
-            values,
-            start_at: start_at.unwrap_or('A'),
+    let punct = one_of("{};:@").map(Token::Punct);
+
+    let keyword = choice((
+        text::ascii::keyword("var").to(Token::Var),
+        text::ascii::keyword("left").to(Token::Left),
+        text::ascii::keyword("right").to(Token::Right),
+        text::ascii::keyword("up").to(Token::Up),
+        text::ascii::keyword("down").to(Token::Down),
+        text::ascii::keyword("break").to(Token::Break),
+        text::ascii::keyword("continue").to(Token::Continue),
+        text::ascii::keyword("clear").to(Token::Clear),
+        text::ascii::keyword("put").to(Token::Put),
+        text::ascii::keyword("print").to(Token::Print),
+        text::ascii::keyword("loop").to(Token::Loop),
+        text::ascii::keyword("while").to(Token::While),
+        text::ascii::keyword("if").to(Token::If),
+        text::ascii::keyword("match").to(Token::Match),
+    ));
+
+    let token = id.or(string).or(r#char).or(operator).or(punct).or(keyword);
+
+    let comment = just("#")
+        .then(any().and_is(just('\n').not()).repeated())
+        .ignored();
+
+    let skip = comment
+        .or(text::whitespace().at_least(1).ignored())
+        .repeated();
+
+    token
+        .map_with(|tok, e| (tok, e.span()))
+        .padded_by(skip)
+        .padded()
+        // if we encounter an error, skip and attempt to lex the next character
+        // as a token instead
+        .recover_with(skip_then_retry_until(any().ignored(), end()))
+        .repeated()
+        .collect()
+        .padded_by(skip)
+}
+
+pub fn parser<'a, I>()
+-> impl Parser<'a, I, Vec<Spanned<Instruction>>, extra::Err<Rich<'a, Token, Span>>>
+where
+    I: ValueInput<'a, Token = Token, Span = Span>,
+{
+    let id = select! { Token::Id(v) => v };
+    let string = select! { Token::Str(s) => s };
+    let char_ = select! { Token::Char(c) => c };
+    let semicolon = just(Token::Punct(';'));
+
+    let var = just(Token::Var)
+        .ignore_then(id)
+        .then_ignore(just(Token::Punct(':')))
+        .then(string)
+        .then(just(Token::Punct('@')).ignore_then(id).or_not())
+        .map_with(|((var, values), start_at), e| {
+            (
+                Instruction::Var {
+                    var,
+                    values,
+                    start_at: start_at.unwrap_or('A'),
+                },
+                e.span(),
+            )
         });
 
-    let top_level_instruction = recursive(|instruction| {
-        let block = instruction
-            .or(var.clone().validate(|v, e, emitter| {
+    let left = just(Token::Left)
+        .ignore_then(id.repeated().at_least(1).collect::<String>())
+        .map_with(|vars, e| (Instruction::Left { vars }, e.span()));
+
+    let right = just(Token::Right)
+        .ignore_then(id.repeated().at_least(1).collect::<String>())
+        .map_with(|vars, e| (Instruction::Right { vars }, e.span()));
+
+    let up = just(Token::Up)
+        .ignore_then(id.repeated().at_least(1).collect::<String>())
+        .map_with(|vars, e| (Instruction::Up { vars }, e.span()));
+
+    let down = just(Token::Down)
+        .ignore_then(id.repeated().at_least(1).collect::<String>())
+        .map_with(|vars, e| (Instruction::Down { vars }, e.span()));
+
+    let break_ = just(Token::Break)
+        .ignored()
+        .map_with(|_, e| (Instruction::Break, e.span()));
+
+    let continue_ = just(Token::Continue)
+        .ignored()
+        .map_with(|_, e| (Instruction::Continue, e.span()));
+
+    let clear = just(Token::Clear)
+        .ignore_then(id)
+        .map_with(|var, e| (Instruction::Clear { var }, e.span()));
+
+    let put = just(Token::Put)
+        .ignore_then(id)
+        .then(char_.validate(|c, e, emitter| {
+            if c.is_whitespace() {
                 emitter.emit(Rich::custom(
                     e.span(),
-                    "Variable declarations are only allowed at top level",
+                    "Space characters cannot be put. Use '_' instead.",
                 ));
-                v
-            }))
-            .spanned()
+            }
+            if c == '*' || c == '!' {
+                emitter.emit(Rich::custom(
+                    e.span(),
+                    "Wildcard characters ('*' or '!') cannot be put.",
+                ));
+            }
+            c
+        }))
+        .map_with(|(var, c), e| (Instruction::Put { var, c }, e.span()));
+
+    let print = just(Token::Print)
+        .ignore_then(id)
+        .then(string.validate(|s, e, emitter| {
+            if s.chars().any(|c| c.is_whitespace()) {
+                emitter.emit(Rich::custom(
+                    e.span(),
+                    "Space characters cannot be printed. Use '_' instead.",
+                ));
+            }
+            if s.contains('*') || s.contains('!') {
+                emitter.emit(Rich::custom(
+                    e.span(),
+                    "Wildcard characters ('*' or '!') cannot be printed.",
+                ));
+            }
+            s
+        }))
+        .map_with(|(var, message), e| (Instruction::Print { var, message }, e.span()));
+
+    let top_level_instruction = recursive(|instruction| {
+        let plain_instruction =
+            choice((left, right, up, down, break_, continue_, clear, put, print))
+                .then_ignore(semicolon.clone());
+
+        let block = instruction
+            .or(var
+                .clone()
+                .then_ignore(semicolon.clone())
+                .validate(|v, e, emitter| {
+                    emitter.emit(Rich::custom(
+                        e.span(),
+                        "Variable declarations are only allowed at top level",
+                    ));
+                    v
+                }))
             .repeated()
             .collect();
 
-        let left = text::ascii::keyword("left")
-            .ignore_then(
-                id.clone()
-                    .repeated()
-                    .at_least(1)
-                    .collect::<String>()
-                    .padded(),
-            )
-            .map(|vars| Instruction::Left { vars });
-
-        let right = text::ascii::keyword("right")
-            .ignore_then(
-                id.clone()
-                    .repeated()
-                    .at_least(1)
-                    .collect::<String>()
-                    .padded(),
-            )
-            .map(|vars| Instruction::Right { vars });
-
-        let up = text::ascii::keyword("up")
-            .ignore_then(
-                id.clone()
-                    .repeated()
-                    .at_least(1)
-                    .collect::<String>()
-                    .padded(),
-            )
-            .map(|vars| Instruction::Up { vars });
-
-        let down = text::ascii::keyword("down")
-            .ignore_then(
-                id.clone()
-                    .repeated()
-                    .at_least(1)
-                    .collect::<String>()
-                    .padded(),
-            )
-            .map(|vars| Instruction::Down { vars });
-
-        let r#break = text::ascii::keyword("break")
-            .ignored()
-            .map(|_| Instruction::Break);
-
-        let r#continue = text::ascii::keyword("continue")
-            .ignored()
-            .map(|_| Instruction::Continue);
-
-        let clear = text::ascii::keyword("clear")
-            .ignore_then(id.clone())
-            .map(|var| Instruction::Clear { var });
-
-        let put = text::ascii::keyword("put")
-            .ignore_then(id.clone())
-            .then(r#char.clone().padded().validate(|c, e, emitter| {
-                if c.is_whitespace() {
-                    emitter.emit(Rich::custom(
-                        e.span(),
-                        "Space characters cannot be put. Use '_' instead.",
-                    ));
-                }
-                if c == '*' || c == '!' {
-                    emitter.emit(Rich::custom(
-                        e.span(),
-                        "Wildcard characters ('*' or '!') cannot be put.",
-                    ));
-                }
-                c
-            }))
-            .map(|(var, c)| Instruction::Put { var, c });
-
-        let print = text::ascii::keyword("print")
-            .ignore_then(id.clone())
-            .then(string.clone().padded().validate(|s, e, emitter| {
-                if s.chars().any(|c| c.is_whitespace()) {
-                    emitter.emit(Rich::custom(
-                        e.span(),
-                        "Space characters cannot be printed. Use '_' instead.",
-                    ));
-                }
-                if s.contains('*') || s.contains('!') {
-                    emitter.emit(Rich::custom(
-                        e.span(),
-                        "Wildcard characters ('*' or '!') cannot be printed.",
-                    ));
-                }
-                s
-            }))
-            .map(|(var, message)| Instruction::Print { var, message });
-
-        let r#loop = text::ascii::keyword("loop")
-            .ignore_then(just("{").padded())
+        let loop_ = just(Token::Loop)
+            .ignore_then(just(Token::Punct('{')))
             .ignore_then(block.clone())
-            .then_ignore(just("}").padded())
-            .map(|instrs| Instruction::Loop {
-                instructions: instrs,
+            .then_ignore(just(Token::Punct('}')))
+            .map_with(|instrs, e| {
+                (
+                    Instruction::Loop {
+                        instructions: instrs,
+                    },
+                    e.span(),
+                )
             });
 
-        let patterns = string.clone().separated_by(just("|").padded()).collect();
+        let patterns = string.separated_by(just(Token::Op(Operator::Or))).collect();
 
-        let r#while = text::ascii::keyword("while")
-            .ignore_then(
-                id.clone()
-                    .repeated()
-                    .at_least(1)
-                    .collect::<String>()
-                    .padded(),
-            )
-            .then_ignore(just("==").padded())
+        let while_ = just(Token::While)
+            .ignore_then(id.repeated().at_least(1).collect::<String>())
+            .then_ignore(just(Token::Op(Operator::Equals)))
             .then(patterns.clone())
-            .padded()
-            .then_ignore(just("{").padded())
+            .then_ignore(just(Token::Punct('{')))
             .then(block.clone())
-            .then_ignore(just("}").padded())
-            .map(|((vars, patterns), instrs)| Instruction::While {
-                vars,
-                patterns,
-                instructions: instrs,
+            .then_ignore(just(Token::Punct('}')))
+            .map_with(|((vars, patterns), instrs), e| {
+                (
+                    Instruction::While {
+                        vars,
+                        patterns,
+                        instructions: instrs,
+                    },
+                    e.span(),
+                )
             });
 
-        let r#if = text::ascii::keyword("if")
-            .ignore_then(
-                id.clone()
-                    .repeated()
-                    .at_least(1)
-                    .collect::<String>()
-                    .padded(),
-            )
-            .then_ignore(just("==").padded())
+        let if_ = just(Token::If)
+            .ignore_then(id.repeated().at_least(1).collect::<String>())
+            .then_ignore(just(Token::Op(Operator::Equals)))
             .then(patterns.clone())
-            .padded()
-            .then_ignore(just("{").padded())
+            .then_ignore(just(Token::Punct('{')))
             .then(block.clone())
-            .then_ignore(just("}").padded())
-            .map(|((vars, patterns), instrs)| Instruction::If {
-                vars,
-                patterns,
-                instructions: instrs,
+            .then_ignore(just(Token::Punct('}')))
+            .map_with(|((vars, patterns), instrs), e| {
+                (
+                    Instruction::If {
+                        vars,
+                        patterns,
+                        instructions: instrs,
+                    },
+                    e.span(),
+                )
             });
 
         let match_arm = patterns
-            .then_ignore(just("=>").padded())
+            .then_ignore(just(Token::Op(Operator::MatchArrow)))
             .then(
-                just("{")
-                    .padded()
-                    .ignore_then(block.clone())
-                    .then_ignore(just("}").padded()),
+                just(Token::Punct('{'))
+                    .ignore_then(block)
+                    .then_ignore(just(Token::Punct('}'))),
             )
             .map(|(patterns, instrs)| MatchArm {
                 patterns,
                 instructions: instrs,
             });
 
-        let r#match = text::ascii::keyword("match")
-            .ignore_then(
-                id.clone()
-                    .repeated()
-                    .at_least(1)
-                    .collect::<String>()
-                    .padded(),
-            )
-            .then_ignore(just("{").padded())
-            .then(
-                match_arm
-                    .padded()
-                    .padded_by(comment.clone().repeated())
-                    .repeated()
-                    .collect::<Vec<_>>(),
-            )
-            .then_ignore(just("}").padded())
-            .map(|(vars, arms)| Instruction::Match { vars, arms });
+        let match_ = just(Token::Match)
+            .ignore_then(id.repeated().at_least(1).collect::<String>())
+            .then_ignore(just(Token::Punct('{')))
+            .then(match_arm.repeated().collect::<Vec<_>>())
+            .then_ignore(just(Token::Punct('}')))
+            .map_with(|(vars, arms), e| (Instruction::Match { vars, arms }, e.span()));
 
-        let plain_instruction = left
-            .or(right)
-            .or(up)
-            .or(down)
-            .or(r#break)
-            .or(r#continue)
-            .or(clear)
-            .or(put)
-            .or(print)
-            .then_ignore(just(';'));
-
-        plain_instruction
-            .padded()
-            .or(r#loop.padded())
-            .or(r#while.padded())
-            .or(r#if.padded())
-            .or(r#match.padded())
-            .padded_by(comment.clone().repeated())
+        choice((plain_instruction, loop_, while_, if_, match_))
     });
 
-    var.spanned()
-        .padded()
-        .padded_by(comment.repeated())
-        .or(top_level_instruction.spanned())
+    choice((var.then_ignore(semicolon), top_level_instruction))
         .repeated()
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use chumsky::{Parser as _, input::Input};
+    use insta::assert_yaml_snapshot;
+
+    use super::{Instruction, Span, lexer, parser};
+
+    #[test]
+    fn lexer_empty() {
+        let tokens = lexer().parse("").unwrap();
+        assert_eq!(tokens, Vec::new());
+
+        let tokens = lexer().parse("\n\n  \n").unwrap();
+        assert_eq!(tokens, Vec::new());
+    }
+
+    #[test]
+    fn lexer_comment() {
+        let src = "# this is a comment";
+        let tokens = lexer().parse(src).unwrap();
+        assert_eq!(tokens, Vec::new());
+
+        let src = "# this is\n# a comment\n\n  \n";
+        let tokens = lexer().parse(src).unwrap();
+        assert_eq!(tokens, Vec::new());
+    }
+
+    #[test]
+    fn lexer_id() {
+        let src = "A";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_string() {
+        let src = r#""hello world""#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_string_escape() {
+        let src = r#""hello \"world\"""#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_string_with_comment() {
+        let src = r#""hello world" # this comment will be ignored\n"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_char() {
+        let src = "'!'";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_char_escape() {
+        let src = r#"'\''"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_operator() {
+        let src = "== =>";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_punct() {
+        let src = "{};:@";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_invalid_keyword() {
+        let src = "vara";
+        assert!(lexer().parse(src).has_errors());
+    }
+
+    #[test]
+    fn lexer_var() {
+        let src = r#"var A: "!_";"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_var_with_location() {
+        let src = r#"var A: "!_" @ B;"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_var_with_location_no_whitespace() {
+        let src = r#"var A:"!_"@B;"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_move() {
+        let src = "left A; right B; up C; down D;";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_loop() {
+        let src = "loop{break;}";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_if() {
+        let src = r#"if A == "!" { put A '+'; }"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_if_multiple_vars() {
+        let src = r#"if AB == "!_" { put A '+'; }"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_if_or() {
+        let src = r#"if A == "!" | "_" | "*" { put A '+'; }"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_loop_if_continue() {
+        let src = r#"loop{ if A == "_" { continue; } down A; break;}"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_loop_write() {
+        let src = r#"put A '_'; clear A; print A "_";"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_while() {
+        let src = r#"while A == "_" { down A; }"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_while_multiple_vars() {
+        let src = r#"while AB == "_!" { down A; }"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_match() {
+        let src = r#"match A { "_" => { put A '+'; } "+" => { put A '_'; }}"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    fn parse_str(src: &str) -> Vec<(Instruction, Span)> {
+        let tokens = lexer().parse(src).unwrap();
+        parser()
+            .parse(
+                tokens
+                    .as_slice()
+                    .map((src.len()..src.len()).into(), |(t, s)| (t, s)),
+            )
+            .unwrap()
+    }
+
+    #[test]
+    fn parser_instructions() {
+        let src = r#"var A: "+_"; left A; right A; up A; down A; clear A; put A '_'; print A "+";"#;
+        let instructions = parse_str(src);
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_instructions_multiple() {
+        let src = r#"var A: "+_"; var B: "+_"; left AB; right AB; up AB; down AB;"#;
+        let instructions = parse_str(src);
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_loop() {
+        let src = r#"var A: "+_"; loop { put A '_'; break; }"#;
+        let instructions = parse_str(src);
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_while() {
+        let src = r#"var A: "+_"; while A == "+" { clear A; up A; }"#;
+        let instructions = parse_str(src);
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_while_multiple_patterns() {
+        let src = r#"var A: "+_@"; while A == "+" | "@" { clear A; up A; }"#;
+        let instructions = parse_str(src);
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_if() {
+        let src = r#"var A: "+_@"; if A == "+" | "@" { clear A; up A; }"#;
+        let instructions = parse_str(src);
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_match() {
+        let src = r#"var A: "+_@"; match A { "+" | "@" => { clear A; up A; } }"#;
+        let instructions = parse_str(src);
+        assert_yaml_snapshot!(instructions);
+    }
 }

@@ -1,0 +1,24 @@
+---
+source: src/parse.rs
+expression: tokens
+---
+- - Var
+  - start: 0
+    end: 3
+    context: ~
+- - Id: A
+  - start: 4
+    end: 5
+    context: ~
+- - Punct: ":"
+  - start: 5
+    end: 6
+    context: ~
+- - Str: "!_"
+  - start: 7
+    end: 11
+    context: ~
+- - Punct: ;
+  - start: 11
+    end: 12
+    context: ~

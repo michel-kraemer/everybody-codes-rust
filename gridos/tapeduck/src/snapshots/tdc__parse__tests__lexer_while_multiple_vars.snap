@@ -1,0 +1,44 @@
+---
+source: src/parse.rs
+expression: tokens
+---
+- - While
+  - start: 0
+    end: 5
+    context: ~
+- - Id: A
+  - start: 6
+    end: 7
+    context: ~
+- - Id: B
+  - start: 7
+    end: 8
+    context: ~
+- - Op: Equals
+  - start: 9
+    end: 11
+    context: ~
+- - Str: _!
+  - start: 12
+    end: 16
+    context: ~
+- - Punct: "{"
+  - start: 17
+    end: 18
+    context: ~
+- - Down
+  - start: 19
+    end: 23
+    context: ~
+- - Id: A
+  - start: 24
+    end: 25
+    context: ~
+- - Punct: ;
+  - start: 25
+    end: 26
+    context: ~
+- - Punct: "}"
+  - start: 27
+    end: 28
+    context: ~

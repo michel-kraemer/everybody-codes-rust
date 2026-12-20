@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 
 use anyhow::{Result, bail};
 
-use crate::{intermediate::Statement, parse::Var};
+use crate::intermediate::{Statement, Var};
 
 fn can_merge_write(
     from: &Option<String>,

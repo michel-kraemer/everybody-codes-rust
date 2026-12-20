@@ -1,0 +1,29 @@
+---
+source: src/parse.rs
+expression: instructions
+---
+- - Var:
+      var: A
+      values: +_
+      start_at: A
+  - start: 0
+    end: 11
+    context: ~
+- - While:
+      vars: A
+      patterns:
+        - +
+      instructions:
+        - - Clear:
+              var: A
+          - start: 30
+            end: 37
+            context: ~
+        - - Up:
+              vars: A
+          - start: 39
+            end: 43
+            context: ~
+  - start: 13
+    end: 46
+    context: ~

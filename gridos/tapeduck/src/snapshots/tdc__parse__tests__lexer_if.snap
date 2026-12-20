@@ -1,0 +1,44 @@
+---
+source: src/parse.rs
+expression: tokens
+---
+- - If
+  - start: 0
+    end: 2
+    context: ~
+- - Id: A
+  - start: 3
+    end: 4
+    context: ~
+- - Op: Equals
+  - start: 5
+    end: 7
+    context: ~
+- - Str: "!"
+  - start: 8
+    end: 11
+    context: ~
+- - Punct: "{"
+  - start: 12
+    end: 13
+    context: ~
+- - Put
+  - start: 14
+    end: 17
+    context: ~
+- - Id: A
+  - start: 18
+    end: 19
+    context: ~
+- - Char: +
+  - start: 20
+    end: 23
+    context: ~
+- - Punct: ;
+  - start: 23
+    end: 24
+    context: ~
+- - Punct: "}"
+  - start: 25
+    end: 26
+    context: ~

@@ -1,0 +1,12 @@
+---
+source: src/parse.rs
+expression: tokens
+---
+- - Op: Equals
+  - start: 0
+    end: 2
+    context: ~
+- - Op: MatchArrow
+  - start: 3
+    end: 5
+    context: ~

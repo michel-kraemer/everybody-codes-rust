@@ -1,0 +1,30 @@
+---
+source: src/parse.rs
+expression: instructions
+---
+- - Var:
+      var: A
+      values: +_@
+      start_at: A
+  - start: 0
+    end: 12
+    context: ~
+- - If:
+      vars: A
+      patterns:
+        - +
+        - "@"
+      instructions:
+        - - Clear:
+              var: A
+          - start: 34
+            end: 41
+            context: ~
+        - - Up:
+              vars: A
+          - start: 43
+            end: 47
+            context: ~
+  - start: 14
+    end: 50
+    context: ~

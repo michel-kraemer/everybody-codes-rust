@@ -1,8 +1,16 @@
-use chumsky::{error::Rich, span::Spanned};
+use chumsky::error::Rich;
 use itertools::Itertools as _;
 use std::collections::{HashMap, HashSet};
 
-use crate::parse::{Instruction, MatchArm, Var};
+use crate::parse::{Instruction, MatchArm, Spanned};
+
+/// A variable declaration
+#[derive(Clone, Debug)]
+pub struct Var {
+    pub index: usize,
+    pub values: String,
+    pub start_at: char,
+}
 
 #[derive(Clone)]
 pub struct Statement {
@@ -18,14 +26,14 @@ type Result<R> = std::result::Result<R, Rich<'static, char>>;
 
 fn check(ast: &[Spanned<Instruction>], vars: &mut HashMap<char, Var>) -> Result<()> {
     for i in ast {
-        match &i.inner {
+        match &i.0 {
             Instruction::Var {
                 var,
                 values,
                 start_at,
             } => {
                 if vars.contains_key(var) {
-                    return Err(Rich::custom(i.span, format!("Duplicate variable: {var}")));
+                    return Err(Rich::custom(i.1, format!("Duplicate variable: {var}")));
                 }
                 let index = vars.len();
                 vars.insert(
@@ -44,7 +52,7 @@ fn check(ast: &[Spanned<Instruction>], vars: &mut HashMap<char, Var>) -> Result<
             | Instruction::Down { vars: instr_vars } => {
                 for v in instr_vars.chars() {
                     if !vars.contains_key(&v) {
-                        return Err(Rich::custom(i.span, format!("Unknown variable: {v}")));
+                        return Err(Rich::custom(i.1, format!("Unknown variable: {v}")));
                     }
                 }
             }
@@ -56,7 +64,7 @@ fn check(ast: &[Spanned<Instruction>], vars: &mut HashMap<char, Var>) -> Result<
             | Instruction::Put { var, .. }
             | Instruction::Print { var, .. } => {
                 if !vars.contains_key(var) {
-                    return Err(Rich::custom(i.span, format!("Unknown variable: {var}")));
+                    return Err(Rich::custom(i.1, format!("Unknown variable: {var}")));
                 }
             }
 
@@ -124,7 +132,7 @@ fn eval(
 
     let mut i = 0;
     for instr in ast {
-        match &instr.inner {
+        match &instr.0 {
             Instruction::Var { .. } => {}
 
             Instruction::Left { vars: move_vars } => {
@@ -188,7 +196,7 @@ fn eval(
                     i += 1;
                 } else {
                     return Err(Rich::custom(
-                        instr.span,
+                        instr.1,
                         "break can only be used inside a loop",
                     ));
                 }
@@ -207,7 +215,7 @@ fn eval(
                     i += 1;
                 } else {
                     return Err(Rich::custom(
-                        instr.span,
+                        instr.1,
                         "continue can only be used inside a loop",
                     ));
                 }
@@ -297,24 +305,24 @@ fn eval(
                 ip.push(i);
 
                 let mut body = instructions.clone();
-                body.push(Spanned::new(Instruction::Continue, instr.span));
+                body.push((Instruction::Continue, instr.1));
 
                 result.extend(eval(
-                    &[Spanned::new(
+                    &[(
                         Instruction::Loop {
                             instructions: vec![
-                                Spanned::new(
+                                (
                                     Instruction::If {
                                         vars: match_vars.clone(),
                                         patterns: patterns.clone(),
                                         instructions: body,
                                     },
-                                    instr.span,
+                                    instr.1,
                                 ),
-                                Spanned::new(Instruction::Break, instr.span),
+                                (Instruction::Break, instr.1),
                             ],
                         },
-                        instr.span,
+                        instr.1,
                     )],
                     ip,
                     vars,
@@ -346,7 +354,7 @@ fn eval(
 
                 ip.push(i);
                 result.extend(eval(
-                    &[Spanned::new(
+                    &[(
                         Instruction::Match {
                             vars: match_vars.to_owned(),
                             arms: vec![MatchArm {
@@ -354,7 +362,7 @@ fn eval(
                                 instructions: instructions.clone(),
                             }],
                         },
-                        instr.span,
+                        instr.1,
                     )],
                     ip,
                     vars,
@@ -387,7 +395,7 @@ fn eval(
                     for pattern in &a.patterns {
                         if pattern.len() != match_vars.len() {
                             return Err(Rich::custom(
-                                instr.span,
+                                instr.1,
                                 format!(
                                     "Invalid pattern length. Expected {} characters. Found {} characters.",
                                     match_vars.len(),
@@ -403,7 +411,7 @@ fn eval(
                         let match_mask = String::from_iter(match_mask);
                         if !match_masks.insert(match_mask.clone()) {
                             return Err(Rich::custom(
-                                instr.span,
+                                instr.1,
                                 format!("Duplicate match pattern: {pattern}"),
                             ));
                         }

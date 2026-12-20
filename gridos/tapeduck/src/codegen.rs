@@ -1,7 +1,7 @@
 use anyhow::Result;
 use std::{collections::HashMap, fmt::Write as _};
 
-use crate::{intermediate::Statement, parse::Var};
+use crate::intermediate::{Statement, Var};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 

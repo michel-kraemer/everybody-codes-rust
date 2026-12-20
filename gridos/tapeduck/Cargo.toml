@@ -7,9 +7,18 @@ repository = "https://github.com/michel-kraemer/everybody-codes-rust/"
 edition = "2024"
 license = "MIT"
 
+[profile.dev.package]
+insta.opt-level = 3
+similar.opt-level = 3
+
 [dependencies]
 anyhow = "1.0.105"
 ariadne = "0.6.0"
 chumsky = { version = "0.14.2", features = ["regex"] }
 clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
 itertools = "0.15.0"
+
+[dev-dependencies]
+chumsky = { version = "0.14.2", features = ["serde"] }
+insta = { version = "1.49.0", features = ["yaml"] }
+serde = { version = "1.0.230", features = ["derive"] }
