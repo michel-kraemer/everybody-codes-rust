@@ -4,109 +4,179 @@ use anyhow::{Result, bail};
 
 use crate::intermediate::{Statement, Var};
 
-fn can_merge_write(
-    from: &Option<String>,
-    into_write: &Option<String>,
-    into_move: &Option<String>,
-) -> bool {
-    match (from, into_write) {
-        (Some(from), Some(into)) => {
-            from.chars()
-                .zip(into.chars())
-                .enumerate()
-                .all(|(i, (a, b))| {
-                    a == '*'
-                        || (b == '*'
-                        // only if the predecessor (i.e. into) didn't move the
-                        // head at position i
-                        && into_move
-                            .as_ref()
-                            .is_none_or(|m| m.chars().nth(i).unwrap() == 'S'))
-                })
-        }
-        (Some(from), None) => match into_move {
-            // only if we didn't move the head at position i
-            Some(im) => from
-                .chars()
-                .zip(im.chars())
-                .all(|(c, m)| c == '*' || m == 'S'),
-            None => true,
-        },
-        _ => true,
-    }
-}
-
-fn merge_write(from: Option<String>, into: &mut Option<String>) {
-    match (from, into.as_mut()) {
-        (None, _) => {}
-        (Some(from), None) => *into = Some(from),
-        (Some(from), Some(into)) => {
-            *into = from
-                .chars()
-                .zip(into.chars())
-                .map(|(a, b)| if a == '*' { b } else { a })
-                .collect();
-        }
-    }
-}
-
-fn can_merge_move(from: &Option<String>, into: &Option<String>) -> bool {
+fn is_equal_or_more_generic(from: &Option<String>, into: &Option<String>) -> bool {
     match (from, into) {
-        (Some(from), Some(into)) => from
-            .chars()
-            .zip(into.chars())
-            .all(|(a, b)| a == 'S' || b == 'S'),
-        _ => true,
+        (None, None) => true,
+        (None, Some(_)) => true,
+        (Some(f), None) => f.chars().all(|c| c == '*'),
+        (Some(f), Some(i)) => f.chars().zip(i.chars()).all(|(fc, ic)| match (fc, ic) {
+            ('*', _) => true,
+            (_, '*') => false,
+            ('!', b) => b == '!' || b != '_',
+            (a, b) => a == b,
+        }),
     }
 }
 
-fn merge_move(from: Option<String>, into: &mut Option<String>) {
-    match (from, into.as_mut()) {
-        (None, _) => {}
-        (Some(from), None) => *into = Some(from),
-        (Some(from), Some(into)) => {
-            *into = from
-                .chars()
-                .zip(into.chars())
-                .map(|(a, b)| if a == 'S' { b } else { a })
-                .collect();
+fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(Statement, Statement)> {
+    if from.write.is_none() && from.r#move.is_none() {
+        // nothing to merge
+        return None;
+    }
+
+    if !is_equal_or_more_generic(&from.read, &into.read) {
+        return None;
+    }
+
+    let mut from_write = from
+        .write
+        .as_ref()
+        .map(|w| w.chars().collect::<Vec<_>>())
+        .unwrap_or_else(|| vec!['*'; n_vars]);
+    let mut into_write = into
+        .write
+        .as_ref()
+        .map(|w| w.chars().collect::<Vec<_>>())
+        .unwrap_or_else(|| vec!['*'; n_vars]);
+    let mut from_move = from
+        .r#move
+        .as_ref()
+        .map(|w| w.chars().collect::<Vec<_>>())
+        .unwrap_or_else(|| vec!['S'; n_vars]);
+    let mut into_move = into
+        .r#move
+        .as_ref()
+        .map(|w| w.chars().collect::<Vec<_>>())
+        .unwrap_or_else(|| vec!['S'; n_vars]);
+
+    // try to move write operations
+    let into_write_next_free = into_write
+        .iter()
+        .rposition(|c| *c != '*')
+        .map(|i| i + 1)
+        .unwrap_or(0);
+
+    for (i, ((fc, ic), iw)) in from_write
+        .iter_mut()
+        .zip(into_write.iter_mut())
+        .zip(into_move.iter())
+        .enumerate()
+    {
+        if *fc == '*' {
+            // "no write" does not need to be moved
+            continue;
         }
+
+        if i < into_write_next_free {
+            // There are write operations in `into` that come logically after
+            // the write operation at into_write[i], but all write operations in
+            // `from` come logically after all write operations in `into`. If we
+            // were to merge from_write[i] into `into`, we would thus change the
+            // order. In the unlikely case that two heads write into the same
+            // cell, this would change the program semantics, so we must not
+            // merge the write operation. This will apply to subsequent
+            // operations too, so we can break here.
+
+            // TODO In an optional aggressive mode, we may assume that two heads
+            // never write to the same cell. In this case, we don't need to
+            // respect the order of write operations and can directly move all
+            // write operations from `from` to `into` which are not occupied in
+            // `into`. We can even remove duplicate write operations then!
+            break;
+        }
+
+        if *iw != 'S' {
+            // we cannot move write operation if the head has been moved
+            continue;
+        }
+
+        // move write operation
+        *ic = *fc;
+        *fc = '*';
     }
-}
 
-fn can_merge(from: &Statement, into: &Statement) -> bool {
-    if from.read.is_some() {
-        // TODO we can merge if `into` is the only statement in its state and
-        // its `read` is `None` or if it equals `from.read`
-        return false;
+    // try to move 'move' operations
+    for ((fm, im), fw) in from_move
+        .iter_mut()
+        .zip(into_move.iter_mut())
+        .zip(from_write.iter())
+    {
+        if *fm == 'S' {
+            // nothing to move
+            continue;
+        }
+        if *fw != '*' {
+            // cannot move 'move' operation because the HEAD has been moved
+            continue;
+        }
+        if *im != 'S' {
+            // cannot move because `into` already contains a move operation
+            continue;
+        }
+
+        // move
+        *im = *fm;
+        *fm = 'S';
     }
-    can_merge_write(&from.write, &into.write, &into.r#move)
-        && can_merge_move(&from.r#move, &into.r#move)
+
+    let from_write = if from_write.iter().all(|c| *c == '*') {
+        None
+    } else {
+        Some(String::from_iter(from_write))
+    };
+    let into_write = if into_write.iter().all(|c| *c == '*') {
+        None
+    } else {
+        Some(String::from_iter(into_write))
+    };
+    let from_move = if from_move.iter().all(|c| *c == 'S') {
+        None
+    } else {
+        Some(String::from_iter(from_move))
+    };
+    let into_move = if into_move.iter().all(|c| *c == 'S') {
+        None
+    } else {
+        Some(String::from_iter(into_move))
+    };
+
+    let new_from = Statement {
+        write: from_write,
+        r#move: from_move,
+        ..from.clone()
+    };
+    let mut new_into = Statement {
+        write: into_write,
+        r#move: into_move,
+        ..into.clone()
+    };
+
+    new_into.comment.push_str("; ");
+    new_into.comment.push_str(&new_from.comment);
+
+    Some((new_from, new_into))
 }
 
-fn merge(from: Statement, into: &mut Statement) {
-    into.next_state = from.next_state;
-    into.comment.push_str("; ");
-    into.comment.push_str(&from.comment);
-    merge_write(from.write, &mut into.write);
-    merge_move(from.r#move, &mut into.r#move);
-}
-
-fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
-    let mut state_counts_map: HashMap<&str, usize> = HashMap::new();
+fn merge_states(statements: &mut [Statement], n_vars: usize) -> Result<()> {
+    let mut group_map: HashMap<&str, Vec<usize>> = HashMap::new();
     let mut predecessors_map: HashMap<&str, Vec<usize>> = HashMap::new();
 
     for (i, s) in statements.iter().enumerate() {
-        *state_counts_map.entry(&s.state).or_default() += 1;
+        group_map.entry(&s.state).or_default().push(i);
         predecessors_map.entry(&s.next_state).or_default().push(i);
     }
 
     let mut state_counts = vec![0; statements.len()];
     let mut predecessors = vec![Vec::new(); statements.len()];
+    let mut successors = vec![Vec::new(); statements.len()];
     for (i, s) in statements.iter().enumerate() {
-        state_counts[i] = *state_counts_map.get(s.state.as_str()).unwrap();
+        state_counts[i] = group_map.get(s.state.as_str()).unwrap().len();
         predecessors[i] = predecessors_map
             .get(s.state.as_str())
+            .cloned()
+            .unwrap_or_default();
+        successors[i] = group_map
+            .get(s.next_state.as_str())
             .cloned()
             .unwrap_or_default();
     }
@@ -119,19 +189,9 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
         queue.push_back(i);
     }
 
-    drop(state_counts_map);
+    drop(group_map);
     drop(predecessors_map);
 
-    const EMTPY: Statement = Statement {
-        state: String::new(),
-        read: None,
-        next_state: String::new(),
-        write: None,
-        r#move: None,
-        comment: String::new(),
-    };
-
-    let mut result = Vec::new();
     let mut seen = vec![false; statements.len()];
     while let Some(i) = queue.pop_front() {
         if seen[i] {
@@ -139,69 +199,165 @@ fn merge_states(mut statements: Vec<Statement>) -> Result<Vec<Statement>> {
         }
         seen[i] = true;
 
+        let mut enqueue_predecessors = false;
         if state_counts[i] != 1 {
-            // we can only merge statements which are the only ones in their
-            // state
-            if !predecessors.is_empty() || statements[i].state == "START" {
-                result.push(i);
+            // We can only merge statements which are the only ones in their
+            // state. Leave them as they are and continue with their
+            // predecessors.
+            enqueue_predecessors = true;
+        } else if predecessors[i].is_empty() {
+            // Statement does not have predecessors. Nothing to do.
+        } else {
+            let merge_results = predecessors[i]
+                .iter()
+                .map(|&pred| try_merge(&statements[i], &statements[pred], n_vars))
+                .collect::<Vec<_>>();
+            if ((merge_results.len() == 1 && merge_results[0].is_some())
+                || (merge_results.len() > 1
+                    && merge_results.array_windows().all(|[r1, r2]| {
+                        if let Some(r1) = r1
+                            && let Some(r2) = r2
+                        {
+                            r1.0 == r2.0
+                        } else {
+                            false
+                        }
+                    })))
+                && merge_results[0].as_ref().unwrap().0 != statements[i]
+            {
+                // All merge attempts were successful and lead to the same
+                // result for the current statement. Perform the merge.
+                statements[i] = merge_results[0].as_ref().unwrap().0.clone();
+                for (&p, r) in predecessors[i].iter().zip(merge_results) {
+                    statements[p] = r.unwrap().1;
+                }
+
+                // visit next state again to check if more of it can be merge
+                // into this statement
+                if !successors[i].is_empty() {
+                    seen[i] = false;
+                    for &s in &successors[i] {
+                        seen[s] = false;
+                        queue.push_back(s);
+                    }
+                } else {
+                    // There is no next state. Continue with predecessors.
+                    enqueue_predecessors = true;
+                }
+            } else {
+                // continue with the predecessors
+                enqueue_predecessors = true;
             }
+        }
+
+        if enqueue_predecessors {
             for &p in &predecessors[i] {
                 if !seen[p] {
                     queue.push_back(p);
                 }
             }
-        } else if predecessors[i].is_empty() {
-            // Statement does not have predecessors. Only keep it if it's the
-            // START state
-            if statements[i].state == "START" {
-                result.push(i);
-            }
-        } else {
-            if predecessors[i]
-                .iter()
-                .all(|p| !seen[*p] && can_merge(&statements[i], &statements[*p]))
+        }
+    }
+
+    Ok(())
+}
+
+fn remove_noop_states(statements: &mut Vec<Statement>) {
+    let mut predecessors_map: HashMap<&str, Vec<usize>> = HashMap::new();
+
+    for (i, s) in statements.iter().enumerate() {
+        predecessors_map.entry(&s.next_state).or_default().push(i);
+    }
+
+    let mut predecessors = vec![Vec::new(); statements.len()];
+    let mut successors = vec![None; statements.len()];
+    for (i, s) in statements.iter().enumerate() {
+        predecessors[i] = predecessors_map
+            .get(s.state.as_str())
+            .cloned()
+            .unwrap_or_default();
+        for &j in &predecessors[i] {
+            successors[j] = Some(i);
+        }
+    }
+
+    drop(predecessors_map);
+
+    let mut seen = vec![false; statements.len()];
+    let mut remove = vec![false; statements.len()];
+    let mut queue = VecDeque::from_iter(0..statements.len());
+    while let Some(i) = queue.pop_front() {
+        seen[i] = true;
+
+        if statements[i].state == "START" {
+            // don't touch the START state for now (see below)
+            continue;
+        }
+
+        if predecessors[i].is_empty() {
+            // State has no predecessors and is not the START state. It is
+            // unreachable and should be removed.
+            remove[i] = true;
+
+            if let Some(succ) = successors[i]
+                && seen[succ]
             {
-                // None of this statement's predecessors has been seen yet and
-                // we can merge it into all of them. Do it now and enqueue the
-                // new statements.
-                let s = std::mem::replace(&mut statements[i], EMTPY.clone());
-                for &p in &predecessors[i] {
-                    merge(s.clone(), &mut statements[p]);
-                    queue.push_back(p);
-                }
-            } else {
-                // Statement cannot be merged into all predecessors. Keep it
-                // unchanged and then continue with predecessors.
-                if !predecessors.is_empty() || statements[i].state == "START" {
-                    result.push(i);
-                }
-                for &p in &predecessors[i] {
-                    if !seen[p] {
-                        // try to merge into as many predecessors as possible to
-                        // reduce the number of state transitions
-                        if can_merge(&statements[i], &statements[p]) {
-                            merge(statements[i].clone(), &mut statements[p]);
-                        }
-                        queue.push_back(p);
-                    }
+                // remove from predecessor
+                predecessors[succ].retain(|&j| j != i);
+                successors[i] = None;
+
+                // visit successor again
+                seen[succ] = false;
+                queue.push_back(succ);
+            }
+        } else if statements[i].read.is_none()
+            && statements[i].write.is_none()
+            && statements[i].r#move.is_none()
+        {
+            // remove noop state
+            remove[i] = true;
+
+            for &p in &predecessors[i] {
+                // connect predecessor to next_state
+                successors[p] = successors[i];
+                statements[p].next_state = statements[i].next_state.clone();
+            }
+
+            // remove from successor
+            if let Some(succ) = successors[i] {
+                predecessors[succ].retain(|&j| j != i);
+                if i < succ {
+                    let (head, tail) = predecessors.split_at_mut(succ);
+                    tail[0].extend(&head[i]);
+                } else {
+                    let (head, tail) = predecessors.split_at_mut(i);
+                    head[succ].extend(&tail[0]);
                 }
             }
         }
     }
 
-    // restore order of statements
-    result.sort_unstable();
+    // remove marked states
+    let mut i = remove.iter();
+    statements.retain(|_| !i.next().unwrap());
 
-    // select remaining elements by index
-    let mut filtered_statements = Vec::with_capacity(result.len());
-    let mut last_i = 0;
-    let mut si = statements.into_iter();
-    for i in result {
-        filtered_statements.push(si.nth(i - last_i).unwrap());
-        last_i = i + 1;
+    // look for the START state and check if it's empty
+    if let Some(start) = statements.iter().position(|s| s.state == "START")
+        && statements[start].read.is_none()
+        && statements[start].write.is_none()
+        && statements[start].r#move.is_none()
+    {
+        // remove START state and rename successor
+        let start_state = statements.remove(start);
+        for s in statements.iter_mut() {
+            if s.state == start_state.next_state {
+                s.state = "START".to_string();
+            }
+            if s.next_state == start_state.next_state {
+                s.next_state = "START".to_string();
+            }
+        }
     }
-
-    Ok(filtered_statements)
 }
 
 fn remove_duplicates(statements: &mut Vec<Statement>) {
@@ -365,7 +521,8 @@ pub fn optimize_intermediate(
     level: u16,
 ) -> Result<Vec<Statement>> {
     if level > 0 {
-        statements = merge_states(statements)?;
+        merge_states(&mut statements, vars.len())?;
+        remove_noop_states(&mut statements);
         remove_duplicates(&mut statements);
         rename_states(&mut statements);
     }

@@ -12,7 +12,7 @@ pub struct Var {
     pub start_at: char,
 }
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Statement {
     pub state: String,
     pub read: Option<String>,
