@@ -15,11 +15,9 @@ loop {
 
     "!_" => {
       clear A;
-      down A;
-      down B;
+      down AB;
       while A == "!" {
-        left A;
-        left B;
+        left AB;
       }
     }
 
@@ -28,6 +26,5 @@ loop {
     }
   }
 
-  right A;
-  right B;
+  right AB;
 }

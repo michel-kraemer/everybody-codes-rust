@@ -19,6 +19,5 @@ loop {
     }
   }
 
-  right A;
-  right B;
+  right AB;
 }
