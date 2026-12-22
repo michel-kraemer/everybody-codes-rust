@@ -1,14 +1,15 @@
-var A: "_.#?+o";
-var L: "_.#?+o";
-var R: "_.#?+o";
-var T: "_.#?+o";
-var B: "_.#?+o";
+var A: "";
+var L: "";
+var R: "";
+var T: "";
+var B: "";
 
 down B;
 up T;
 left L;
 right R;
 
+# trace path
 loop {
   match LRTB {
     ".###" => {
@@ -32,26 +33,22 @@ loop {
     }
 
     "?###" => {
-      left ALRTB;
-      put A '+';
+      put L '+';
       break;
     }
 
     "#?##" => {
-      right ALRTB;
-      put A '+';
+      put R '+';
       break;
     }
 
     "##?#" => {
-      up ALRTB;
-      put A '+';
+      put T '+';
       break;
     }
 
     "###?" => {
-      down ALRTB;
-      put A '+';
+      put B '+';
       break;
     }
   }

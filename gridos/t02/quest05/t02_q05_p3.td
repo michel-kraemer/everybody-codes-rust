@@ -1,191 +1,162 @@
-var A: "_.#?+o";
-var L: "_.#?+o";
-var R: "_.#?+o";
-var T: "_.#?+o";
-var B: "_.#?+o";
+var A: "";
+var L: ".#+LRUD";
+var R: ".#+LRUD";
+var T: ".#+LRUD";
+var B: ".#+LRUD";
 
-var E: "_.#?+o";
+var S: "LRUD";
 
+# create stack
+while S == "!" {
+  up S;
+}
 
+# create cursor
 down B;
 up T;
 left L;
 right R;
 
-put A 'o';
-
-while A == "!" {
-  up ALRBTE;
-}
-down ALRBTE;
-
-while A == "!" {
-  left ALRBTE;
-}
-right ALRBTE;
-
-up E;
-up E;
-
 loop {
-  clear E;
-
   loop {
-    while A == "!" {
-      if A == "o" {
-        if L == "." {
-          put L 'o';
-          put E 'o';
-        }
-        if R == "." {
-          put R 'o';
-          put E 'o';
-        }
-        if T == "." {
-          put T 'o';
-          put E 'o';
-        }
-        if B == "." {
-          put B 'o';
-          put E 'o';
-        }
-
-        if L == "?" {
-          put L '+';
-          put E 'o';
-        }
-        if R == "?" {
-          put R '+';
-          put E 'o';
-        }
-        if T == "?" {
-          put T '+';
-          put E 'o';
-        }
-        if B == "?" {
-          put B '+';
-          put E 'o';
-        }
+    # check if we found an exit
+    loop {
+      if L == "?" {
+        put L '+';
+        break;
       }
-      right ALRBT;
-    }
-    left ALRBT;
-
-    down ALRBT;
-    if A == "_" {
+      if R == "?" {
+        put R '+';
+        break;
+      }
+      if T == "?" {
+        put T '+';
+        break;
+      }
+      if B == "?" {
+        put B '+';
+        break;
+      }
       break;
     }
 
-    while A == "!" {
-      if A == "o" {
-        if L == "." {
-          put L 'o';
-          put E 'o';
-        }
-        if R == "." {
-          put R 'o';
-          put E 'o';
-        }
-        if T == "." {
-          put T 'o';
-          put E 'o';
-        }
-        if B == "." {
-          put B 'o';
-          put E 'o';
-        }
-
-        if L == "?" {
-          put L '+';
-          put E 'o';
-        }
-        if R == "?" {
-          put R '+';
-          put E 'o';
-        }
-        if T == "?" {
-          put T '+';
-          put E 'o';
-        }
-        if B == "?" {
-          put B '+';
-          put E 'o';
-        }
-      }
-      left ALRBT;
-    }
-    right ALRBT;
-
-    down ALRBT;
-    if A == "_" {
+    # try to go in all four directions
+    if L == "." {
+      put A 'L';
+      right S;
+      put S 'L';
+      left ALRTB;
       break;
     }
-  }
+    if R == "." {
+      put A 'R';
+      right S;
+      put S 'R';
+      right ALRTB;
+      break;
+    }
+    if T == "." {
+      put A 'U';
+      right S;
+      put S 'U';
+      up ALRTB;
+      break;
+    }
+    if B == "." {
+      put A 'D';
+      right S;
+      put S 'D';
+      down ALRTB;
+      break;
+    }
 
-  up ALRBT;
-
-  if E == "_" {
-    break;
-  }
-
-  clear E;
-
-  loop {
-    while A == "!" {
-      if A == "o" {
-        if L == "." {
-          put L 'o';
-          put E 'o';
-        }
-        if R == "." {
-          put R 'o';
-          put E 'o';
-        }
-        if T == "." {
-          put T 'o';
-          put E 'o';
-        }
-        if B == "." {
-          put B 'o';
-          put E 'o';
+    # No direction was available. Backtrack by popping from stack.
+    loop {
+      match S {
+        "_" => {
+          # Stack is empty. We've explored everything.
+          break;
         }
 
-        if L == "?" {
-          put L '+';
-          put E 'o';
+        "L" => {
+          clear S;
+          left S;
+          right ALRTB;
+
+          if R == "." {
+            put A 'R';
+            right S;
+            put S 'R';
+            right ALRTB;
+            break;
+          }
+          if T == "." {
+            put A 'U';
+            right S;
+            put S 'U';
+            up ALRTB;
+            break;
+          }
+          if B == "." {
+            put A 'D';
+            right S;
+            put S 'D';
+            down ALRTB;
+            break;
+          }
         }
-        if R == "?" {
-          put R '+';
-          put E 'o';
+
+        "R" => {
+          clear S;
+          left S;
+          left ALRTB;
+
+          if T == "." {
+            put A 'U';
+            right S;
+            put S 'U';
+            up ALRTB;
+            break;
+          }
+          if B == "." {
+            put A 'D';
+            right S;
+            put S 'D';
+            down ALRTB;
+            break;
+          }
         }
-        if T == "?" {
-          put T '+';
-          put E 'o';
+
+        "U" => {
+          clear S;
+          left S;
+          down ALRTB;
+
+          if B == "." {
+            put A 'D';
+            right S;
+            put S 'D';
+            down ALRTB;
+            break;
+          }
         }
-        if B == "?" {
-          put B '+';
-          put E 'o';
+
+        "D" => {
+          clear S;
+          left S;
+          up ALRTB;
+          put A '#';
         }
       }
-      right ALRBT;
+      put A '#';
     }
-    left ALRBT;
 
-    while A == "!" {
-      left ALRBT;
-    }
-    right ALRBT;
-    up ALRBT;
-    if A == "_" {
+    if S == "_" {
       break;
     }
   }
 
-  down ALRBT;
-
-  if E == "_" {
+  if S == "_" {
     break;
   }
 }
-
-

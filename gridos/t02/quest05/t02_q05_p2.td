@@ -1,15 +1,16 @@
-var A: "_.#?+o";
-var L: "_.#?+o";
-var R: "_.#?+o";
-var T: "_.#?+o";
-var B: "_.#?+o";
+var A: "?+.";
+var L: "#";
+var R: "#";
+var T: "#";
+var B: "#";
 
-var Z: "_.#?+o";
-var V: "_.#?+o";
-var W: "_.#?+o";
-var X: "_.#?+o";
-var Y: "_.#?+o";
+var Z: "?+";
+var V: "#+";
+var W: "#+";
+var X: "#+";
+var Y: "#";
 
+# create two cursors
 down B;
 up T;
 left L;
@@ -20,142 +21,147 @@ right W;
 up X;
 down Y;
 
-if L == "." | "?" {
-  put A '#';
-  left ALRTB;
+# simulate if-else
+loop {
+  if L == "." | "?" {
+    put A '#';
+    left ALRTB;
+    break;
+  }
+  if R == "."  | "?" {
+    put A '#';
+    right ALRTB;
+    break;
+  }
+  if T == "."  | "?" {
+    put A '#';
+    up ALRTB;
+    break;
+  }
+  if B == "."  | "?" {
+    put A '#';
+    down ALRTB;
+    break;
+  }
 }
-if R == "."  | "?"{
-  put A '#';
-  right ALRTB;
-}
-if T == "."  | "?"{
-  put A '#';
-  up ALRTB;
-}
-if B == "."  | "?"{
-  put A '#';
-  down ALRTB;
-}
-if A == "." {
-put A '#';
-  loop {
-    match LRTB {
-      ".###" => {
-        put A '#';
-        left ALRTB;
-      }
 
-      "#.##" => {
-        put A '#';
-        right ALRTB;
-      }
+# trace path of first cursor
+match A {
+  "?" => {
+    put A '+';
+  }
+  "." => {
+    put A '#';
+    loop {
+      match LRTB {
+        ".###" => {
+          put A '#';
+          left ALRTB;
+        }
 
-      "##.#"=> {
-        put A '#';
-        up ALRTB;
-      }
+        "#.##" => {
+          put A '#';
+          right ALRTB;
+        }
 
-      "###." => {
-        put A '#';
-        down ALRTB;
-      }
+        "##.#"=> {
+          put A '#';
+          up ALRTB;
+        }
 
-      "?###" => {
-        left ALRTB;
-        put A '+';
-        break;
-      }
+        "###." => {
+          put A '#';
+          down ALRTB;
+        }
 
-      "#?##" => {
-        right ALRTB;
-        put A '+';
-        break;
-      }
+        "?###" => {
+          put L '+';
+          break;
+        }
 
-      "##?#" => {
-        up ALRTB;
-        put A '+';
-        break;
-      }
+        "#?##" => {
+          put R '+';
+          break;
+        }
 
-      "###?" => {
-        down ALRTB;
-        put A '+';
-        break;
+        "##?#" => {
+          put T '+';
+          break;
+        }
+
+        "###?" => {
+          put B '+';
+          break;
+        }
       }
     }
   }
 }
-if A == "?" {
-  put A '+';
-}
 
-if V == "." | "?" {
-  put Z '#';
-  left ZVWXY;
-}
-if W == "."  | "?"{
-  put Z '#';
-  right ZVWXY;
-}
-if X == "."  | "?"{
-  put Z '#';
-  up ZVWXY;
-}
-if Y == "."  | "?"{
-  put Z '#';
-  down ZVWXY;
-}
-if Z == "." {
-  put Z '#';
-  loop {
-    match VWXY {
-      ".###" => {
-        put Z '#';
-        left ZVWXY;
-      }
-
-      "#.##" => {
-        put Z '#';
-        right ZVWXY;
-      }
-
-      "##.#"=> {
-        put Z '#';
-        up ZVWXY;
-      }
-
-      "###." => {
-        put Z '#';
-        down ZVWXY;
-      }
-
-      "?###" => {
-        left ZVWXY;
-        put Z '+';
-        break;
-      }
-
-      "#?##" => {
-        right ZVWXY;
-        put Z '+';
-        break;
-      }
-
-      "##?#" => {
-        up ZVWXY;
-        put Z '+';
-        break;
-      }
-
-      "###?" => {
-        down ZVWXY;
-        put Z '+';
-        break;
-      }
-    }
+loop {
+  if V == "." | "?" {
+    put Z '#';
+    left ZVWXY;
+    break;
+  }
+  if W == "."  | "?" {
+    put Z '#';
+    right ZVWXY;
+    break;
+  }
+  if X == "."  | "?" {
+    put Z '#';
+    up ZVWXY;
+    break;
+  }
+  if Y == "."  | "?" {
+    put Z '#';
+    down ZVWXY;
+    break;
   }
 }
-if Z == "?" {
-  put Z '+';
+
+# trace path of second cursor
+loop {
+  match VWXY {
+    ".###" => {
+      put Z '#';
+      left ZVWXY;
+    }
+
+    "#.##" => {
+      put Z '#';
+      right ZVWXY;
+    }
+
+    "##.#"=> {
+      put Z '#';
+      up ZVWXY;
+    }
+
+    "###." => {
+      put Z '#';
+      down ZVWXY;
+    }
+
+    "?###" => {
+      put V '+';
+      break;
+    }
+
+    "#?##" => {
+      put W '+';
+      break;
+    }
+
+    "##?#" => {
+      put X '+';
+      break;
+    }
+
+    "###?" => {
+      put Y '+';
+      break;
+    }
+  }
 }
