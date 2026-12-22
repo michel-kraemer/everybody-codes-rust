@@ -1,54 +1,27 @@
-var A: "#=~";
-var B: "#~_";
-var C: "#~";
-var W: "";
+var A: "#";
+var B: "";
+var C: "";
+
+right AB;
+down BC;
 
 loop {
   match A {
-    "#" => {
-      right A;
-    }
-
     "=" => {
-      print A "~";
+      put A '~';
+      right ABC;
+      while A == "=" {
+        put A '~';
+        put B '~';
+        right ABC;
+      }
+      clear C;
     }
 
     "_" => {
-      left A;
-      loop {
-        match A {
-          "!" => {
-            left A;
-          }
-
-          "_" => {
-            break;
-          }
-        }
-      }
-      right A;
-      break;
-    }
-  }
-}
-
-left B;
-right C;
-down W;
-
-loop {
-  match BAC {
-    "~~~" => {
-      put W '~';
-    }
-
-    "**_" => {
       break;
     }
   }
 
-  right A;
-  right B;
-  right C;
-  right W;
+  right ABC;
 }

@@ -1,109 +1,54 @@
-var A: "#=~";
-var B: "#~_";
-var C: "#~_";
-var D: "#~_";
-var W: "";
+var A: "#_";
+var B: "";
+var C: "";
 
+down BC;
+put B '#';
+right AB;
+
+# first dig (moving right)
 loop {
   match A {
-    "#" => {
-      right A;
-    }
-
     "=" => {
-      print A "~";
-    }
-
-    "_" => {
-      left A;
-      loop {
-        match A {
-          "!" => {
-            left A;
-          }
-
-          "_" => {
-            break;
-          }
-        }
+      put A '~';
+      right ABC;
+      while A == "=" {
+        put A '~';
+        put B '~';
+        right ABC;
       }
-      right A;
+      clear C;
+    }
+
+    "_" => {
       break;
     }
   }
+
+  right ABC;
 }
 
-left B;
+down ABC;
+left AB;
 right C;
-down W;
 
-# transform
+# second dig (moving left)
 loop {
-  match BDC {
-    "~~~" => {
-      put W '~';
-    }
-  }
   match A {
-    "_" => {
+    "~" => {
+      left ABC;
+      while A == "~" {
+        put B '~';
+        left ABC;
+      }
+      clear C;
+    }
+
+    "#" => {
+      clear A;
       break;
     }
   }
 
-  right A;
-  right B;
-  right C;
-  right D;
-  right W;
-}
-
-# move all heads to left
-left A;
-left B;
-left C;
-left D;
-left W;
-loop {
-  match A {
-    "!" => {
-      left A;
-      left B;
-      left C;
-      left D;
-      left W;
-    }
-    "_" => {
-      right A;
-      right B;
-      right C;
-      right D;
-      right W;
-      break;
-    }
-  }
-}
-
-down B;
-down C;
-down D;
-down W;
-
-# transform
-loop {
-  match BDC {
-    "~~~" => {
-      put W '~';
-    }
-  }
-  match A {
-    "_" => {
-      break;
-    }
-  }
-
-  right A;
-  right B;
-  right C;
-  right D;
-  right W;
+  left ABC;
 }
