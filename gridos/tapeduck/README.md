@@ -64,6 +64,7 @@ loop {
     - [Matching](#matching)
     - [Loops](#loops)
     - [While loops](#while-loops)
+    - [Labels](#labels)
 - [Why the name "Tapeduck"?](#why-the-name-tapeduck)
 - [License](#license)
 
@@ -360,7 +361,7 @@ loop {
 }
 ```
 
-> Note: `break` and `continue` always refer to the innermost loop.
+> Note: `break` and `continue` always refer to the innermost loop. You can use [labels](#labels) to change this behavior.
 
 > Note: In optimization mode, loops that don't contain a `break` statement will be removed entirely from the output as they are dangling (i.e. there is no path to the GridOS `STOP` state).
 
@@ -378,6 +379,24 @@ right A;  # move back to the first '#' character
 ```
 
 You can use `break` and `continue` statements in while loops too. See the section on [loops](#loops) for more information.
+
+You may also use [labels](#labels) to break or continue a labelled while loop.
+
+#### Labels
+
+`loop` and `while` statements can be labelled so you can `break` or `continue` a specific loop as follows:
+
+```
+'my_label: loop {
+  while A == "_" {
+    up A;
+    if A == "P" {
+      break 'my_label;
+    }
+  }
+  right A;
+}
+```
 
 ## Why the name "Tapeduck"?
 

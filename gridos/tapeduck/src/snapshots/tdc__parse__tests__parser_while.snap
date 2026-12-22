@@ -24,6 +24,7 @@ expression: instructions
           - start: 39
             end: 43
             context: ~
+      label: ~
   - start: 13
     end: 46
     context: ~

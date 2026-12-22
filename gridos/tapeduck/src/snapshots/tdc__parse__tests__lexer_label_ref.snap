@@ -1,0 +1,8 @@
+---
+source: src/parse.rs
+expression: tokens
+---
+- - LabelRef: my_label
+  - start: 0
+    end: 9
+    context: ~

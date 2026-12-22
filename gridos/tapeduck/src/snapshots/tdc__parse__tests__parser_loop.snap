@@ -17,10 +17,12 @@ expression: instructions
           - start: 20
             end: 29
             context: ~
-        - - Break
+        - - Break:
+              label_ref: ~
           - start: 31
             end: 36
             context: ~
+      label: ~
   - start: 13
     end: 39
     context: ~

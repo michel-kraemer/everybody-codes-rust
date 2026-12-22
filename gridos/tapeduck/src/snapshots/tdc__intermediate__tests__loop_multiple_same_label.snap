@@ -1,0 +1,53 @@
+---
+source: src/intermediate.rs
+expression: "(vars, statements)"
+---
+- []
+- - state: START
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: start
+  - state: IP_0
+    read: ~
+    next_state: IP_0_0
+    write: ~
+    move: ~
+    comment: loop
+  - state: IP_0_0
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "break 'l"
+  - state: IP_0_1
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_1
+    read: ~
+    next_state: IP_1_0
+    write: ~
+    move: ~
+    comment: loop
+  - state: IP_1_0
+    read: ~
+    next_state: IP_2
+    write: ~
+    move: ~
+    comment: "break 'l"
+  - state: IP_1_1
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_2
+    read: ~
+    next_state: STOP
+    write: ~
+    move: ~
+    comment: next ip

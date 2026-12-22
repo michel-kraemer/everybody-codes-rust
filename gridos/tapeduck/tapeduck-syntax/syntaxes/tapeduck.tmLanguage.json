@@ -9,6 +9,9 @@
 			"include": "#keywords"
 		},
 		{
+			"include": "#labels"
+		},
+		{
 			"include": "#strings"
 		},
 		{
@@ -32,6 +35,15 @@
 			"patterns": [{
 				"name": "keyword.control.tapeduck",
 				"match": "\\b(if|while|loop|match|break|continue|left|right|up|down|put|print|var|clear)\\b"
+			}]
+		},
+		"labels": {
+			"patterns": [{
+				"match": "(['])([a-zA-Z_][0-9a-zA-Z_]*)(?!['])\\b",
+				"captures": {
+					"1": { "name": "punctuation.label" },
+					"2": { "name": "label" }
+				}
 			}]
 		},
 		"strings": {
@@ -69,6 +81,10 @@
 				{
 					"name": "punctuation.semi.tapeduck",
 					"match": "\\;"
+				},
+				{
+					"name": "punctuation.colon.tapeduck",
+					"match": "\\:"
 				}
 			]
 		}

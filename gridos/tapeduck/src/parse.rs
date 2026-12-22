@@ -37,6 +37,8 @@ pub enum Token {
     Char(char),
     Op(Operator),
     Punct(char),
+    Label(String),
+    LabelRef(String),
 }
 
 impl Display for Token {
@@ -65,6 +67,8 @@ impl Display for Token {
                 Operator::Or => write!(f, "|"),
             },
             Token::Punct(p) => write!(f, "{p}"),
+            Token::Label(str) => write!(f, "'{str}:"),
+            Token::LabelRef(str) => write!(f, "'{str}"),
         }
     }
 }
@@ -90,8 +94,12 @@ pub enum Instruction {
     Down {
         vars: String,
     },
-    Break,
-    Continue,
+    Break {
+        label_ref: Option<String>,
+    },
+    Continue {
+        label_ref: Option<String>,
+    },
     Clear {
         var: char,
     },
@@ -105,11 +113,13 @@ pub enum Instruction {
     },
     Loop {
         instructions: Vec<Spanned<Instruction>>,
+        label: Option<String>,
     },
     While {
         vars: String,
         patterns: Vec<String>,
         instructions: Vec<Spanned<Instruction>>,
+        label: Option<String>,
     },
     If {
         vars: String,
@@ -177,6 +187,17 @@ pub fn lexer<'a>() -> impl Parser<'a, &'a str, Vec<Spanned<Token>>, extra::Err<R
 
     let punct = one_of("{};:@").map(Token::Punct);
 
+    let label = just("'")
+        .ignore_then(text::ascii::ident())
+        .then_ignore(just(':').padded())
+        .map(|s: &str| s.to_string())
+        .map(Token::Label);
+
+    let label_ref = just("'")
+        .ignore_then(text::ascii::ident())
+        .map(|s: &str| s.to_string())
+        .map(Token::LabelRef);
+
     let keyword = choice((
         text::ascii::keyword("var").to(Token::Var),
         text::ascii::keyword("left").to(Token::Left),
@@ -194,7 +215,14 @@ pub fn lexer<'a>() -> impl Parser<'a, &'a str, Vec<Spanned<Token>>, extra::Err<R
         text::ascii::keyword("match").to(Token::Match),
     ));
 
-    let token = id.or(string).or(r#char).or(operator).or(punct).or(keyword);
+    let token = id
+        .or(string)
+        .or(r#char)
+        .or(operator)
+        .or(punct)
+        .or(label)
+        .or(label_ref)
+        .or(keyword);
 
     let comment = just("#")
         .then(any().and_is(just('\n').not()).repeated())
@@ -224,6 +252,8 @@ where
     let id = select! { Token::Id(v) => v };
     let string = select! { Token::Str(s) => s };
     let char_ = select! { Token::Char(c) => c };
+    let label = select! { Token::Label(s) => s };
+    let label_ref = select! { Token::LabelRef(s) => s };
     let semicolon = just(Token::Punct(';'));
 
     let var = just(Token::Var)
@@ -260,11 +290,13 @@ where
 
     let break_ = just(Token::Break)
         .ignored()
-        .map_with(|_, e| (Instruction::Break, e.span()));
+        .then(label_ref.or_not())
+        .map_with(|(_, label_ref), e| (Instruction::Break { label_ref }, e.span()));
 
     let continue_ = just(Token::Continue)
         .ignored()
-        .map_with(|_, e| (Instruction::Continue, e.span()));
+        .then(label_ref.or_not())
+        .map_with(|(_, label_ref), e| (Instruction::Continue { label_ref }, e.span()));
 
     let clear = just(Token::Clear)
         .ignore_then(id)
@@ -327,14 +359,17 @@ where
             .repeated()
             .collect();
 
-        let loop_ = just(Token::Loop)
-            .ignore_then(just(Token::Punct('{')))
-            .ignore_then(block.clone())
+        let loop_ = label
+            .or_not()
+            .then_ignore(just(Token::Loop))
+            .then_ignore(just(Token::Punct('{')))
+            .then(block.clone())
             .then_ignore(just(Token::Punct('}')))
-            .map_with(|instrs, e| {
+            .map_with(|(label, instrs), e| {
                 (
                     Instruction::Loop {
                         instructions: instrs,
+                        label,
                     },
                     e.span(),
                 )
@@ -342,19 +377,22 @@ where
 
         let patterns = string.separated_by(just(Token::Op(Operator::Or))).collect();
 
-        let while_ = just(Token::While)
-            .ignore_then(id.repeated().at_least(1).collect::<String>())
+        let while_ = label
+            .or_not()
+            .then_ignore(just(Token::While))
+            .then(id.repeated().at_least(1).collect::<String>())
             .then_ignore(just(Token::Op(Operator::Equals)))
             .then(patterns.clone())
             .then_ignore(just(Token::Punct('{')))
             .then(block.clone())
             .then_ignore(just(Token::Punct('}')))
-            .map_with(|((vars, patterns), instrs), e| {
+            .map_with(|(((label, vars), patterns), instrs), e| {
                 (
                     Instruction::While {
                         vars,
                         patterns,
                         instructions: instrs,
+                        label,
                     },
                     e.span(),
                 )
@@ -484,6 +522,27 @@ pub mod tests {
     #[test]
     fn lexer_punct() {
         let src = "{};:@";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_label() {
+        let src = "'my_label:";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_label_with_space() {
+        let src = "'my_label  :";
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
+    fn lexer_label_ref() {
+        let src = "'my_label";
         let tokens = lexer().parse(src).unwrap();
         assert_yaml_snapshot!(tokens);
     }
@@ -620,6 +679,13 @@ pub mod tests {
     }
 
     #[test]
+    fn parser_loop_with_label() {
+        let src = r#"var A: "+_"; 'my_label: loop { put A '_'; break 'my_label; }"#;
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
     fn parser_while() {
         let src = r#"var A: "+_"; while A == "+" { clear A; up A; }"#;
         let instructions = parse_str(src).unwrap();
@@ -629,6 +695,14 @@ pub mod tests {
     #[test]
     fn parser_while_multiple_patterns() {
         let src = r#"var A: "+_@"; while A == "+" | "@" { clear A; up A; }"#;
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_while_with_label() {
+        let src =
+            r#"var A: "+_"; 'my_label: while A == "+" { clear A; up A; continue 'my_label; }"#;
         let instructions = parse_str(src).unwrap();
         assert_yaml_snapshot!(instructions);
     }
