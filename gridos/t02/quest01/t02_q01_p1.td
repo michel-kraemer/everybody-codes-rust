@@ -12,6 +12,6 @@ loop {
   up D;
 }
 
-while A == "#" {
+while A == "!" {
   print A "@";
 }

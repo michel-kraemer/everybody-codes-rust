@@ -20,7 +20,7 @@ loop {
 }
 
 # horizontal ribbon
-while A == "#" {
+while A == "!" {
   print A "@";
 }
 
@@ -37,12 +37,12 @@ loop {
 }
 
 # vertical ribbon
-while B == "#" | "@" {
+while B == "!" {
   put B '@';
   down B;
 }
 
-while V == "@" | "#" {
+while V == "!" {
   # right down diagonal
   put V '@';
   right V;

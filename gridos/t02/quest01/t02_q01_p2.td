@@ -16,7 +16,7 @@ loop {
 }
 
 # horizontal ribbon
-while A == "#" {
+while A == "!" {
   print A "@";
 }
 
@@ -33,7 +33,7 @@ loop {
 }
 
 # vertical ribbon
-while B == "#" | "@" {
+while B == "!" {
   put B '@';
   down B;
 }
