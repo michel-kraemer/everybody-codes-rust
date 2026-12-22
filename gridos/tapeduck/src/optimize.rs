@@ -526,6 +526,11 @@ fn remove_unused_variables(vars: &mut HashMap<char, Var>, statements: &mut [Stat
         }
     }
 
+    if !seen.is_empty() && seen.iter().all(|s| !s) {
+        // keep at least the first variable
+        seen[0] = true;
+    }
+
     // remove unused variables
     let mut i = seen.iter();
     sorted_vars.retain(|_| *i.next().unwrap());
