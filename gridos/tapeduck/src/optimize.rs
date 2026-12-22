@@ -23,7 +23,12 @@ fn is_equal_or_more_generic(from: &Option<String>, into: &Option<String>) -> boo
 
 /// Try to merge individual WRITE and MOVE operations from `from` into `into`
 /// and return the modified statements (in the same order)
-fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(Statement, Statement)> {
+fn try_merge(
+    from: &Statement,
+    into: &Statement,
+    n_vars: usize,
+    aggressive: bool,
+) -> Option<(Statement, Statement)> {
     if from.write.is_none() && from.r#move.is_none() {
         // nothing to merge
         return None;
@@ -85,12 +90,15 @@ fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(State
             // merge the write operation. This will apply to subsequent
             // operations too, so we can break here.
 
-            // TODO In an optional aggressive mode, we may assume that two heads
-            // never write to the same cell. In this case, we don't need to
-            // respect the order of write operations and can directly move all
-            // write operations from `from` to `into` which are not occupied in
-            // `into`. We can even remove duplicate write operations then!
-            break;
+            if !aggressive {
+                // In aggressive mode, we may assume that two heads never write
+                // to the same cell. In this case, we don't need to respect the
+                // order of write operations and can directly move all write
+                // operations from `from` to `into` which are not occupied in
+                // `into`. This even allows duplicate write operations to be
+                // removed.
+                break;
+            }
         }
 
         if *iw != 'S' {
@@ -182,7 +190,7 @@ fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(State
 /// WRITE and MOVE operations as possible from later statements to earlier ones
 /// in order to leave behind as many empty (no-op) statements as possible, which
 /// can later be removed by [`remove_noop_states`].
-fn merge_states(statements: &mut [Statement], n_vars: usize) -> Result<()> {
+fn merge_states(statements: &mut [Statement], n_vars: usize, aggressive: bool) -> Result<()> {
     // find predecessors and successors
     let mut group_map: HashMap<&str, Vec<usize>> = HashMap::new();
     let mut predecessors_map: HashMap<&str, Vec<usize>> = HashMap::new();
@@ -238,7 +246,7 @@ fn merge_states(statements: &mut [Statement], n_vars: usize) -> Result<()> {
         } else {
             let merge_results = predecessors[i]
                 .iter()
-                .map(|&pred| try_merge(&statements[i], &statements[pred], n_vars))
+                .map(|&pred| try_merge(&statements[i], &statements[pred], n_vars, aggressive))
                 .collect::<Vec<_>>();
             if ((merge_results.len() == 1 && merge_results[0].is_some())
                 || (merge_results.len() > 1
@@ -563,7 +571,7 @@ fn remove_unused_variables(vars: &mut HashMap<char, Var>, statements: &mut [Stat
 ///
 /// Level 1 (Basic optimizations):
 ///
-/// - Merge states as much as possible without breaking semantics
+/// - Merge states as much as possible without breaking the program
 /// - Remove no-op states
 /// - Remove duplicate states
 /// - Rename/shorten states
@@ -573,13 +581,21 @@ fn remove_unused_variables(vars: &mut HashMap<char, Var>, statements: &mut [Stat
 /// - All optimizations from level 1
 /// - Remove unused variables
 /// - Remove debug comments
+///
+/// Level 3 (Aggressive optimizations):
+///
+/// - All optimizations from level 2
+/// - Assume that no two heads in the program ever write to the same cell at the
+///   same time. This allows for more aggressive state merging as write
+///   operations can be reordered. ATTENTION: If two heads actually write to the
+///   same cell at the same time, this optimization may break the program!
 pub fn optimize_intermediate(
     vars: &mut HashMap<char, Var>,
     mut statements: Vec<Statement>,
     level: u16,
 ) -> Result<Vec<Statement>> {
     if level > 0 {
-        merge_states(&mut statements, vars.len())?;
+        merge_states(&mut statements, vars.len(), level > 2)?;
         remove_noop_states(&mut statements);
         remove_duplicates(&mut statements);
         rename_states(&mut statements);

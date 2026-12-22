@@ -97,11 +97,11 @@ Use the `-O` parameter to specify the level of optimization:
 tdc hello.txt -O2
 ```
 
-Currently, there are two levels:
+Currently, there are three levels:
 
 `-O1`: Basic optimizations:
 
-- Merge states as much as possible without breaking semantics
+- Merge states as much as possible without breaking the program
 - Remove no-op states
 - Remove duplicate states
 - Rename/shorten states
@@ -111,6 +111,14 @@ Currently, there are two levels:
 - All optimizations from level 1
 - Remove unused variables
 - Remove debug comments
+
+`-O3` Aggressive optimizations:
+
+- All optimizations from level 2
+- Assume that no two heads in the program ever write to the same cell at the
+  same time. This allows for more aggressive state merging as write operations
+  can be reordered. ATTENTION: If two heads actually write to the same cell at
+  the same time, this optimization may break the program!
 
 ## Language guide
 

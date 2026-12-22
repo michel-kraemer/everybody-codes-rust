@@ -26,7 +26,7 @@ mod parse;
 struct Cli {
     path: String,
 
-    #[arg(long, short = 'O', value_name = "LEVEL", value_parser = clap::value_parser!(u16).range(1..=2))]
+    #[arg(long, short = 'O', value_name = "LEVEL", value_parser = clap::value_parser!(u16).range(1..=3))]
     optimize: Option<u16>,
 }
 
