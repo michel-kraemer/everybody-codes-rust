@@ -101,7 +101,8 @@ Currently, there are two levels:
 
 `-O1`: Basic optimizations:
 
-- Merge states as much as possible
+- Merge states as much as possible without breaking semantics
+- Remove no-op states
 - Remove duplicate states
 - Rename/shorten states
 

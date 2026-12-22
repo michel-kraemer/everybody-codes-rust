@@ -4,6 +4,9 @@ use anyhow::{Result, bail};
 
 use crate::intermediate::{Statement, Var};
 
+/// Check if every character in the given READ pattern `from` is either equal to
+/// the corresponding character in `into` or more generic. More generic means
+/// `!` instead of a non-blank character or `*` instead of any character.
 fn is_equal_or_more_generic(from: &Option<String>, into: &Option<String>) -> bool {
     match (from, into) {
         (None, None) => true,
@@ -18,16 +21,21 @@ fn is_equal_or_more_generic(from: &Option<String>, into: &Option<String>) -> boo
     }
 }
 
+/// Try to merge individual WRITE and MOVE operations from `from` into `into`
+/// and return the modified statements (in the same order)
 fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(Statement, Statement)> {
     if from.write.is_none() && from.r#move.is_none() {
         // nothing to merge
         return None;
     }
 
+    // we can only merge if `from`'s READ pattern is equal to or more generic
+    // than `into`'s READ pattern
     if !is_equal_or_more_generic(&from.read, &into.read) {
         return None;
     }
 
+    // convenience: convert patterns to vecs
     let mut from_write = from
         .write
         .as_ref()
@@ -119,6 +127,7 @@ fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(State
         *fm = 'S';
     }
 
+    // convert back vecs
     let from_write = if from_write.iter().all(|c| *c == '*') {
         None
     } else {
@@ -140,6 +149,7 @@ fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(State
         Some(String::from_iter(into_move))
     };
 
+    // create new statements
     let new_from = Statement {
         write: from_write,
         r#move: from_move,
@@ -151,13 +161,19 @@ fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(State
         ..into.clone()
     };
 
+    // merge comments for debugging
     new_into.comment.push_str("; ");
     new_into.comment.push_str(&new_from.comment);
 
     Some((new_from, new_into))
 }
 
+/// Iterate through the statements of the given program and try to move as many
+/// WRITE and MOVE operations as possible from later statements to earlier ones
+/// in order to leave behind as many empty (no-op) statements as possible, which
+/// can later be removed by [`remove_noop_states`].
 fn merge_states(statements: &mut [Statement], n_vars: usize) -> Result<()> {
+    // find predecessors and successors
     let mut group_map: HashMap<&str, Vec<usize>> = HashMap::new();
     let mut predecessors_map: HashMap<&str, Vec<usize>> = HashMap::new();
 
@@ -181,6 +197,7 @@ fn merge_states(statements: &mut [Statement], n_vars: usize) -> Result<()> {
             .unwrap_or_default();
     }
 
+    // add all predecessors of the STOP state to a queue
     let Some(stop_predecessors) = predecessors_map.get(&"STOP") else {
         bail!("Program does not contain a transition to the STOP state");
     };
@@ -192,6 +209,7 @@ fn merge_states(statements: &mut [Statement], n_vars: usize) -> Result<()> {
     drop(group_map);
     drop(predecessors_map);
 
+    // perform BFS
     let mut seen = vec![false; statements.len()];
     while let Some(i) = queue.pop_front() {
         if seen[i] {
@@ -262,7 +280,11 @@ fn merge_states(statements: &mut [Statement], n_vars: usize) -> Result<()> {
     Ok(())
 }
 
+/// Remove empty states/statements. Empty statements are those that don't do
+/// anything (no-op statements), i.e. where READ, WRITE, and MOVE are all
+/// `None`.
 fn remove_noop_states(statements: &mut Vec<Statement>) {
+    // find predecessors and successors
     let mut predecessors_map: HashMap<&str, Vec<usize>> = HashMap::new();
 
     for (i, s) in statements.iter().enumerate() {
@@ -360,6 +382,7 @@ fn remove_noop_states(statements: &mut Vec<Statement>) {
     }
 }
 
+/// Remove duplicate states
 fn remove_duplicates(statements: &mut Vec<Statement>) {
     loop {
         // to compare statements, we ignore state names and comments
@@ -428,6 +451,8 @@ fn remove_duplicates(statements: &mut Vec<Statement>) {
     }
 }
 
+/// Rename all states and number them from 0 to n. Pad their names with leading
+/// zeroes if necessary.
 fn rename_states(statements: &mut [Statement]) {
     // collect all state names
     let mut names: HashMap<String, usize> = HashMap::new();
@@ -458,12 +483,14 @@ fn rename_states(statements: &mut [Statement]) {
     }
 }
 
+/// Remove all debugging comments
 fn remove_comments(statements: &mut [Statement]) {
     for s in statements {
         s.comment = "".to_string();
     }
 }
 
+/// Remove unused variables, i.e. variables that are never read or written
 fn remove_unused_variables(vars: &mut HashMap<char, Var>, statements: &mut [Statement]) {
     // sort variables by index
     let mut sorted_vars = vars.clone().into_iter().collect::<Vec<_>>();
@@ -515,6 +542,21 @@ fn remove_unused_variables(vars: &mut HashMap<char, Var>, statements: &mut [Stat
     }
 }
 
+/// Optimize the intermediate representation of a GridOS program. A `level`
+/// specifies how aggressive the optimizer should work:
+///
+/// Level 1 (Basic optimizations):
+///
+/// - Merge states as much as possible without breaking semantics
+/// - Remove no-op states
+/// - Remove duplicate states
+/// - Rename/shorten states
+///
+/// Level 2 (Advanced optimizations):
+///
+/// - All optimizations from level 1
+/// - Remove unused variables
+/// - Remove debug comments
 pub fn optimize_intermediate(
     vars: &mut HashMap<char, Var>,
     mut statements: Vec<Statement>,
