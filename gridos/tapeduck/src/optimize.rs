@@ -374,7 +374,8 @@ fn remove_noop_states(statements: &mut Vec<Statement>) {
     statements.retain(|_| !i.next().unwrap());
 
     // look for the START state and check if it's empty
-    if let Some(start) = statements.iter().position(|s| s.state == "START")
+    if statements.len() > 1
+        && let Some(start) = statements.iter().position(|s| s.state == "START")
         && statements[start].read.is_none()
         && statements[start].write.is_none()
         && statements[start].r#move.is_none()
