@@ -117,14 +117,24 @@ fn try_merge(from: &Statement, into: &Statement, n_vars: usize) -> Option<(State
             // cannot move 'move' operation because the HEAD has been moved
             continue;
         }
-        if *im != 'S' {
-            // cannot move because `into` already contains a move operation
-            continue;
-        }
 
-        // move
-        *im = *fm;
-        *fm = 'S';
+        match (*fm, *im) {
+            ('R', 'L') | ('L', 'R') | ('U', 'D') | ('D', 'U') => {
+                // merge opposite moves to stay (S)
+                *im = 'S';
+                *fm = 'S';
+            }
+
+            (_, 'S') => {
+                // move
+                *im = *fm;
+                *fm = 'S';
+            }
+
+            _ => {
+                // cannot move because `into` already contains a move operation
+            }
+        }
     }
 
     // convert back vecs
