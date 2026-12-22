@@ -1,32 +1,23 @@
-var A: "#=|_";
+var A: "=";
 
 right A;
 
+# find shortest nail
 loop {
   match A {
     "|" => {
       # go to first row
-      loop {
-        match A {
-          "_" => {
-            down A;
-            break;
-          }
-        }
+      while A == "!" {
         up A;
       }
+      down A;
       break;
     }
     "_" => {
-      # go to first row
+      # go to next column
+      right A;
       up A;
-      loop {
-        match A {
-          "_" => {
-            right A;
-            break;
-          }
-        }
+      while A == "!" {
         up A;
       }
     }
@@ -35,29 +26,21 @@ loop {
 }
 
 loop {
+  # print nail head
   print A "|";
-  loop {
-    match A {
-      "_" => {
-        break;
-      }
-    }
+
+  # clear everything after it
+  while A == "!" {
     print A "_";
   }
 
-  loop {
-    match A {
-      "|" => {
-        break;
-      }
-    }
+  # return to nail head
+  while A == "_" {
     left A;
   }
   down A;
 
-  match A {
-    "_" => {
-      break;
-    }
+  if A == "_" {
+    break;
   }
 }

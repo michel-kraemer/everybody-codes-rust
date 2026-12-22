@@ -1,5 +1,5 @@
-var A: "#=|";
-var B: "#=|";
+var A: "#";
+var B: "";
 
 right B;
 
@@ -7,38 +7,26 @@ loop {
   loop {
     match AB {
       "#|" => {
+        right AB;
         break;
       }
       "=|" => {
         put A '|';
-        put B '_';
+        clear B;
         break;
       }
+      "#=" | "==" => {}
     }
-    right A;
-    right B;
+    right AB;
   }
 
-  loop {
-    match A {
-      "!" => {
-        left A;
-        left B;
-      }
-      "_" => {
-        right A;
-        right B;
-        break;
-      }
-    }
+  left AB;
+  while A == "=" {
+    left AB;
   }
+  down AB;
 
-  down A;
-  down B;
-
-  match AB {
-    "__" => {
-      break;
-    }
+  if AB == "__" {
+    break;
   }
 }
