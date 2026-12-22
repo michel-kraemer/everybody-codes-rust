@@ -83,11 +83,36 @@ fn check(ast: &[Spanned<Instruction>], vars: &mut HashMap<char, Var>) -> Result<
                 }
             }
 
-            Instruction::Loop { instructions }
-            | Instruction::While { instructions, .. }
-            | Instruction::If { instructions, .. } => check(instructions, vars)?,
+            Instruction::Loop { instructions } => check(instructions, vars)?,
 
-            Instruction::Match { arms, .. } => {
+            Instruction::While {
+                vars: instr_vars,
+                instructions,
+                ..
+            }
+            | Instruction::If {
+                vars: instr_vars,
+                instructions,
+                ..
+            } => {
+                for var in instr_vars.chars() {
+                    if !vars.contains_key(&var) {
+                        return Err(Rich::custom(i.1, format!("Unknown variable: {var}")));
+                    }
+                }
+                check(instructions, vars)?;
+            }
+
+            Instruction::Match {
+                vars: instr_vars,
+                arms,
+                ..
+            } => {
+                for var in instr_vars.chars() {
+                    if !vars.contains_key(&var) {
+                        return Err(Rich::custom(i.1, format!("Unknown variable: {var}")));
+                    }
+                }
                 for a in arms {
                     check(&a.instructions, vars)?;
                 }
@@ -710,6 +735,9 @@ mod tests {
             "put A '_';",
             r#"print A "_";"#,
             "clear A;",
+            r#"if A == "_" {}"#,
+            r#"while A == "_" {}"#,
+            r#"match A {}"#,
         ] {
             let Err(e) = to_intermediate_testable(src) else {
                 panic!("error expected")
