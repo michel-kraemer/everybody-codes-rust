@@ -1,0 +1,74 @@
+---
+source: src/intermediate.rs
+expression: "(vars, statements)"
+---
+- - - A
+    - index: 0
+      values: O_
+      start_at: A
+- - state: START
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: start
+  - state: IP_0
+    read: ~
+    next_state: IP_0_0
+    write: ~
+    move: ~
+    comment: loop
+  - state: IP_0_0
+    read: ~
+    next_state: IP_0_0_0
+    write: ~
+    move: ~
+    comment: if
+  - state: IP_0_0_0
+    read: O
+    next_state: IP_0_0_0_0_0
+    write: ~
+    move: ~
+    comment: match O
+  - state: IP_0_0_0
+    read: _
+    next_state: IP_0_0_1
+    write: ~
+    move: ~
+    comment: "match \"_\" (else)"
+  - state: IP_0_0_0_0_0
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: break
+  - state: IP_0_0_0_0_1
+    read: ~
+    next_state: IP_0_0_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_0_1
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_1
+    read: ~
+    next_state: IP_0_2
+    write: ~
+    move: R
+    comment: right A
+  - state: IP_0_2
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_1
+    read: ~
+    next_state: STOP
+    write: ~
+    move: ~
+    comment: next ip

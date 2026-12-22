@@ -6,24 +6,39 @@ use crate::parse::{Instruction, MatchArm, Spanned};
 
 /// A variable declaration
 #[derive(Clone, Debug)]
+#[cfg_attr(test, derive(serde::Serialize))]
 pub struct Var {
     pub index: usize,
     pub values: String,
     pub start_at: char,
 }
 
+/// A GridOS statement
 #[derive(Clone, PartialEq, Eq)]
+#[cfg_attr(test, derive(serde::Serialize))]
 pub struct Statement {
+    /// The name of the current state
     pub state: String,
+
+    /// The READ pattern
     pub read: Option<String>,
+
+    /// The name of the state to transition to
     pub next_state: String,
+
+    /// The WRITE pattern
     pub write: Option<String>,
+
+    /// The MOVE pattern
     pub r#move: Option<String>,
+
+    /// A comment, typically specifying the original Tapeduck instruction
     pub comment: String,
 }
 
 type Result<R> = std::result::Result<R, Rich<'static, char>>;
 
+/// Check the given AST for semantic errors and collect all variables
 fn check(ast: &[Spanned<Instruction>], vars: &mut HashMap<char, Var>) -> Result<()> {
     for i in ast {
         match &i.0 {
@@ -82,6 +97,8 @@ fn check(ast: &[Spanned<Instruction>], vars: &mut HashMap<char, Var>) -> Result<
     Ok(())
 }
 
+/// Make a new instruction pointer (IP) from the current parent IPs and a
+/// counter
 fn make_ip(ip: &[usize], i: usize) -> String {
     let mut result = "IP".to_string();
     for j in ip {
@@ -91,6 +108,7 @@ fn make_ip(ip: &[usize], i: usize) -> String {
     result
 }
 
+/// Create a GridOS MOVE mask
 fn move_mask(move_vars: &str, dir: char, vars: &HashMap<char, Var>) -> String {
     let mut result = vec!['S'; vars.len()];
     for v in move_vars.chars() {
@@ -99,12 +117,14 @@ fn move_mask(move_vars: &str, dir: char, vars: &HashMap<char, Var>) -> String {
     result.into_iter().collect()
 }
 
+/// Create a GridOS WRITE mask
 fn write_mask(var: char, c: char, vars: &HashMap<char, Var>) -> String {
     let mut result = vec!['*'; vars.len()];
     result[vars[&var].index] = c;
     result.into_iter().collect()
 }
 
+/// Check if the READ mask `mask` matches the READ mask `prev_mask`
 fn match_mask_matches(prev_mask: &str, mask: &str) -> bool {
     for (a, b) in prev_mask.chars().zip(mask.chars()) {
         if a == '*' {
@@ -120,6 +140,7 @@ fn match_mask_matches(prev_mask: &str, mask: &str) -> bool {
     true
 }
 
+/// Evaluate the given AST (or sub-AST) and generate GridOS statements
 fn eval(
     ast: &[Spanned<Instruction>],
     ip: &mut Vec<usize>,
@@ -260,6 +281,7 @@ fn eval(
             }
 
             Instruction::Loop { instructions } => {
+                // add an empty instruction that marks the start of the loop
                 let ipstart = make_ip(ip, i);
                 result.push(Statement {
                     state: ipstart.clone(),
@@ -270,8 +292,13 @@ fn eval(
                     comment: "loop".to_string(),
                 });
                 loop_start_ip.push(ipstart.clone());
+
+                // add an empty statement to jump to after 'break'
                 loop_end_ip.push(make_ip(ip, i + 1));
+
                 ip.push(i);
+
+                // generate statements for the loop's instructions
                 result.extend(eval(
                     instructions,
                     ip,
@@ -280,6 +307,7 @@ fn eval(
                     loop_start_ip,
                     loop_end_ip,
                 )?);
+
                 ip.pop();
                 loop_start_ip.pop();
                 loop_end_ip.pop();
@@ -291,6 +319,7 @@ fn eval(
                 patterns,
                 instructions,
             } => {
+                // add an empty instruction that marks the start of the while loop
                 result.push(Statement {
                     state: make_ip(ip, i),
                     read: None,
@@ -300,6 +329,8 @@ fn eval(
                     comment: "while".to_string(),
                 });
 
+                // add an empty statement to return to when the condition does
+                // not match anymore
                 let ipend = make_ip(ip, i + 1);
 
                 ip.push(i);
@@ -307,6 +338,7 @@ fn eval(
                 let mut body = instructions.clone();
                 body.push((Instruction::Continue, instr.1));
 
+                // convert while to loop with nested if and then evaluate it
                 result.extend(eval(
                     &[(
                         Instruction::Loop {
@@ -341,6 +373,7 @@ fn eval(
                 patterns,
                 instructions,
             } => {
+                // add an empty instruction that marks the start of the if statement
                 result.push(Statement {
                     state: make_ip(ip, i),
                     read: None,
@@ -350,6 +383,8 @@ fn eval(
                     comment: "if".to_string(),
                 });
 
+                // add an empty statement to return to if the condition does not
+                // match
                 let ipend = make_ip(ip, i + 1);
 
                 ip.push(i);
@@ -389,6 +424,7 @@ fn eval(
                     .map(|c| vars[&c].values.chars().collect::<Vec<_>>())
                     .collect::<Vec<_>>();
 
+                // create statements for all conditions
                 let mut match_masks = HashSet::new();
                 let mut used_values: Vec<HashSet<char>> = vec![HashSet::new(); var_values.len()];
                 for (j, a) in arms.iter().enumerate() {
@@ -426,6 +462,7 @@ fn eval(
                     }
                 }
 
+                // add an empty statement to return to
                 let ipend = make_ip(ip, i + 1);
 
                 // simplify var_values
@@ -441,6 +478,8 @@ fn eval(
                     }
                 }
 
+                // generate all else branches (one branch for each combination
+                // of symbols that was not matched yet)
                 for prod in var_values.into_iter().multi_cartesian_product() {
                     let mut match_mask = vec!['*'; vars.len()];
                     for (k, c) in prod.iter().enumerate() {
@@ -463,6 +502,7 @@ fn eval(
                     });
                 }
 
+                // generate statements for match arm instructions
                 ip.push(i);
                 for (j, a) in arms.iter().enumerate() {
                     ip.push(j);
@@ -484,6 +524,7 @@ fn eval(
     }
 
     if let Some(next_ip) = next_ip {
+        // add return statement
         result.push(Statement {
             state: make_ip(ip, i),
             read: None,
@@ -497,6 +538,7 @@ fn eval(
     Ok(result)
 }
 
+/// Convert an AST to an intermediate representation of a GridOS program
 pub fn to_intermediate(
     ast: &[Spanned<Instruction>],
 ) -> Result<(HashMap<char, Var>, Vec<Statement>)> {
@@ -522,4 +564,194 @@ pub fn to_intermediate(
     )?);
 
     Ok((vars, statements))
+}
+
+#[cfg(test)]
+mod tests {
+    use insta::assert_yaml_snapshot;
+
+    use crate::{
+        intermediate::{Statement, Var, to_intermediate},
+        parse::tests::parse_str,
+    };
+
+    use super::Result;
+
+    #[allow(clippy::type_complexity)]
+    fn to_intermediate_testable(program: &str) -> Result<(Vec<(char, Var)>, Vec<Statement>)> {
+        let ast = parse_str(program).unwrap();
+        let (vars, statements) = to_intermediate(&ast)?;
+        let mut vars = vars.into_iter().collect::<Vec<_>>();
+        vars.sort_unstable_by_key(|v| v.0);
+        Ok((vars, statements))
+    }
+
+    #[test]
+    fn dirs() {
+        let (vars, statements) =
+            to_intermediate_testable(r#"var A: "_"; left A; right A; up A; down A;"#).unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn dirs_multihead() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "_"; var B: "_" @ B; left AB; right AB; up AB; down AB;"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn write() {
+        let (vars, statements) =
+            to_intermediate_testable(r#"var A: "O12_"; put A 'O'; clear A; print A "12";"#)
+                .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn r#if() {
+        let (vars, statements) =
+            to_intermediate_testable(r#"var A: "O_"; if A == "O" { clear A; }"#).unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn r#if_empty() {
+        let (vars, statements) =
+            to_intermediate_testable(r#"var A: "O_"; if A == "O" {}"#).unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn r#if_multihead() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "PO_"; var B: "PO_" @ B; if AB == "OP" { put A 'P'; put B 'O'; }
+            if BA == "OP" { put A 'O'; put B 'P'; } "#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn loop_if_break() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "O_"; loop { if A == "O" { break; }
+            right A; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn while_continue() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "OP_"; while A == "!" { if A == "O" { right A; continue; }
+            clear A; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn while_multihead() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "OP_"; var B: "1_" @ B; while AB == "!1" { if A == "O" {
+            right A; continue; } clear A; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn match_simple() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "O_"; match A { "O" => { clear A; } "_" => { right A; } }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn match_multihead_else() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "abc_"; var B: "abc_"; match AB { "aa" => { clear A; }
+            "bb" => { right A; } }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn match_simplification() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "abc_"; var B: "abc_"; match AB { "_!" => { clear A; } }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn duplicate_var() {
+        let Err(e) = to_intermediate_testable(r#"var A: "abc_"; var A: "def_";"#) else {
+            panic!("error expected")
+        };
+        assert_eq!(e.to_string(), "Duplicate variable: A");
+    }
+
+    #[test]
+    fn unknown_var() {
+        for src in [
+            "left A;",
+            "right A;",
+            "up A;",
+            "down A;",
+            "put A '_';",
+            r#"print A "_";"#,
+            "clear A;",
+        ] {
+            let Err(e) = to_intermediate_testable(src) else {
+                panic!("error expected")
+            };
+            assert_eq!(e.to_string(), "Unknown variable: A");
+        }
+    }
+
+    #[test]
+    fn toplevel_break_continue() {
+        let Err(e) = to_intermediate_testable("break;") else {
+            panic!("error expected")
+        };
+        assert_eq!(e.to_string(), "break can only be used inside a loop");
+
+        let Err(e) = to_intermediate_testable("continue;") else {
+            panic!("error expected")
+        };
+        assert_eq!(e.to_string(), "continue can only be used inside a loop");
+
+        let Err(e) = to_intermediate_testable(r#"var A: "P_"; if A == "_" { continue; }"#) else {
+            panic!("error expected")
+        };
+        assert_eq!(e.to_string(), "continue can only be used inside a loop");
+    }
+
+    #[test]
+    fn invalid_match_arm() {
+        let Err(e) = to_intermediate_testable(r#"var A: "P_"; match A { "__" => { clear A; } }"#)
+        else {
+            panic!("error expected")
+        };
+        assert_eq!(
+            e.to_string(),
+            "Invalid pattern length. Expected 1 characters. Found 2 characters."
+        );
+
+        let Err(e) = to_intermediate_testable(
+            r#"var A: "P_"; match A { "_" => { clear A; } "_" => { put A 'P'; } }"#,
+        ) else {
+            panic!("error expected")
+        };
+        assert_eq!(e.to_string(), "Duplicate match pattern: _");
+    }
 }

@@ -1,0 +1,48 @@
+---
+source: src/intermediate.rs
+expression: "(vars, statements)"
+---
+- - - A
+    - index: 0
+      values: _
+      start_at: A
+  - - B
+    - index: 1
+      values: _
+      start_at: B
+- - state: START
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: start
+  - state: IP_0
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: LL
+    comment: left AB
+  - state: IP_1
+    read: ~
+    next_state: IP_2
+    write: ~
+    move: RR
+    comment: right AB
+  - state: IP_2
+    read: ~
+    next_state: IP_3
+    write: ~
+    move: UU
+    comment: up AB
+  - state: IP_3
+    read: ~
+    next_state: IP_4
+    write: ~
+    move: DD
+    comment: down AB
+  - state: IP_4
+    read: ~
+    next_state: STOP
+    write: ~
+    move: ~
+    comment: next ip

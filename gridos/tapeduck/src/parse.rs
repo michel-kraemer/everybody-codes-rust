@@ -406,7 +406,7 @@ where
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use chumsky::{Parser as _, error::Rich, input::Input};
     use insta::assert_yaml_snapshot;
 
@@ -585,7 +585,8 @@ mod tests {
         assert_yaml_snapshot!(tokens);
     }
 
-    fn parse_str(src: &str) -> Result<Vec<(Instruction, Span)>, Vec<Rich<'_, Token>>> {
+    /// Quickly parse a Tapeduck program to an AST
+    pub fn parse_str(src: &str) -> Result<Vec<(Instruction, Span)>, Vec<Rich<'_, Token>>> {
         let tokens = lexer().parse(src).unwrap();
         parser()
             .parse(
@@ -600,50 +601,50 @@ mod tests {
     #[test]
     fn parser_instructions() {
         let src = r#"var A: "+_"; left A; right A; up A; down A; clear A; put A '_'; print A "+";"#;
-        let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions.unwrap());
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
     }
 
     #[test]
     fn parser_instructions_multiple() {
         let src = r#"var A: "+_"; var B: "+_"; left AB; right AB; up AB; down AB;"#;
-        let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions.unwrap());
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
     }
 
     #[test]
     fn parser_loop() {
         let src = r#"var A: "+_"; loop { put A '_'; break; }"#;
-        let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions.unwrap());
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
     }
 
     #[test]
     fn parser_while() {
         let src = r#"var A: "+_"; while A == "+" { clear A; up A; }"#;
-        let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions.unwrap());
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
     }
 
     #[test]
     fn parser_while_multiple_patterns() {
         let src = r#"var A: "+_@"; while A == "+" | "@" { clear A; up A; }"#;
-        let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions.unwrap());
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
     }
 
     #[test]
     fn parser_if() {
         let src = r#"var A: "+_@"; if A == "+" | "@" { clear A; up A; }"#;
-        let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions.unwrap());
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
     }
 
     #[test]
     fn parser_match() {
         let src = r#"var A: "+_@"; match A { "+" | "@" => { clear A; up A; } }"#;
-        let instructions = parse_str(src);
-        assert_yaml_snapshot!(instructions.unwrap());
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
     }
 
     #[test]

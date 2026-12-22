@@ -1,0 +1,192 @@
+---
+source: src/intermediate.rs
+expression: "(vars, statements)"
+---
+- - - A
+    - index: 0
+      values: PO_
+      start_at: A
+  - - B
+    - index: 1
+      values: PO_
+      start_at: B
+- - state: START
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: start
+  - state: IP_0
+    read: ~
+    next_state: IP_0_0
+    write: ~
+    move: ~
+    comment: if
+  - state: IP_0_0
+    read: OP
+    next_state: IP_0_0_0_0
+    write: ~
+    move: ~
+    comment: match OP
+  - state: IP_0_0
+    read: PP
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "match \"PP\" (else)"
+  - state: IP_0_0
+    read: PO
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "match \"PO\" (else)"
+  - state: IP_0_0
+    read: P_
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "match \"P_\" (else)"
+  - state: IP_0_0
+    read: OO
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "match \"OO\" (else)"
+  - state: IP_0_0
+    read: O_
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "match \"O_\" (else)"
+  - state: IP_0_0
+    read: _P
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "match \"_P\" (else)"
+  - state: IP_0_0
+    read: _O
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "match \"_O\" (else)"
+  - state: IP_0_0
+    read: __
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "match \"__\" (else)"
+  - state: IP_0_0_0_0
+    read: ~
+    next_state: IP_0_0_0_1
+    write: P*
+    move: ~
+    comment: "put A 'P'"
+  - state: IP_0_0_0_1
+    read: ~
+    next_state: IP_0_0_0_2
+    write: "*O"
+    move: ~
+    comment: "put B 'O'"
+  - state: IP_0_0_0_2
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_1
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_1
+    read: ~
+    next_state: IP_1_0
+    write: ~
+    move: ~
+    comment: if
+  - state: IP_1_0
+    read: PO
+    next_state: IP_1_0_0_0
+    write: ~
+    move: ~
+    comment: match OP
+  - state: IP_1_0
+    read: PP
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: "match \"PP\" (else)"
+  - state: IP_1_0
+    read: OP
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: "match \"PO\" (else)"
+  - state: IP_1_0
+    read: _P
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: "match \"P_\" (else)"
+  - state: IP_1_0
+    read: OO
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: "match \"OO\" (else)"
+  - state: IP_1_0
+    read: _O
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: "match \"O_\" (else)"
+  - state: IP_1_0
+    read: P_
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: "match \"_P\" (else)"
+  - state: IP_1_0
+    read: O_
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: "match \"_O\" (else)"
+  - state: IP_1_0
+    read: __
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: "match \"__\" (else)"
+  - state: IP_1_0_0_0
+    read: ~
+    next_state: IP_1_0_0_1
+    write: O*
+    move: ~
+    comment: "put A 'O'"
+  - state: IP_1_0_0_1
+    read: ~
+    next_state: IP_1_0_0_2
+    write: "*P"
+    move: ~
+    comment: "put B 'P'"
+  - state: IP_1_0_0_2
+    read: ~
+    next_state: IP_1_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_1_1
+    read: ~
+    next_state: IP_2
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_2
+    read: ~
+    next_state: STOP
+    write: ~
+    move: ~
+    comment: next ip

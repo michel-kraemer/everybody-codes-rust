@@ -1,0 +1,144 @@
+---
+source: src/intermediate.rs
+expression: "(vars, statements)"
+---
+- - - A
+    - index: 0
+      values: abc_
+      start_at: A
+  - - B
+    - index: 1
+      values: abc_
+      start_at: A
+- - state: START
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: start
+  - state: IP_0
+    read: aa
+    next_state: IP_0_0_0
+    write: ~
+    move: ~
+    comment: match aa
+  - state: IP_0
+    read: bb
+    next_state: IP_0_1_0
+    write: ~
+    move: ~
+    comment: match bb
+  - state: IP_0
+    read: ab
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"ab\" (else)"
+  - state: IP_0
+    read: ac
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"ac\" (else)"
+  - state: IP_0
+    read: a_
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"a_\" (else)"
+  - state: IP_0
+    read: ba
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"ba\" (else)"
+  - state: IP_0
+    read: bc
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"bc\" (else)"
+  - state: IP_0
+    read: b_
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"b_\" (else)"
+  - state: IP_0
+    read: ca
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"ca\" (else)"
+  - state: IP_0
+    read: cb
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"cb\" (else)"
+  - state: IP_0
+    read: cc
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"cc\" (else)"
+  - state: IP_0
+    read: c_
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"c_\" (else)"
+  - state: IP_0
+    read: _a
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"_a\" (else)"
+  - state: IP_0
+    read: _b
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"_b\" (else)"
+  - state: IP_0
+    read: _c
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"_c\" (else)"
+  - state: IP_0
+    read: __
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"__\" (else)"
+  - state: IP_0_0_0
+    read: ~
+    next_state: IP_0_0_1
+    write: _*
+    move: ~
+    comment: clear A
+  - state: IP_0_0_1
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_1_0
+    read: ~
+    next_state: IP_0_1_1
+    write: ~
+    move: RS
+    comment: right A
+  - state: IP_0_1_1
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_1
+    read: ~
+    next_state: STOP
+    write: ~
+    move: ~
+    comment: next ip
