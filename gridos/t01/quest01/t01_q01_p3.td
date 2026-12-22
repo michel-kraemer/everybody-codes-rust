@@ -1,5 +1,5 @@
-var A: "ABCD_";
-var B: "ABCD_";
+var A: "A";
+var B: "_";
 var W: "";
 
 up W;
@@ -61,6 +61,5 @@ loop {
 
   clear A;
   clear B;
-  right A;
-  right B;
+  right AB;
 }
