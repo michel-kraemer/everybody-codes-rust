@@ -1,0 +1,158 @@
+---
+source: src/intermediate.rs
+expression: "(vars, statements)"
+---
+- - - A
+    - index: 0
+      values: +.
+      start_at: A
+  - - B
+    - index: 1
+      values: +.
+      start_at: A
+  - - C
+    - index: 2
+      values: +.
+      start_at: A
+  - - D
+    - index: 3
+      values: +.
+      start_at: A
+- - state: START
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: start
+  - state: IP_0
+    read: ~
+    next_state: IP_0_0
+    write: ~
+    move: ~
+    comment: if
+  - state: IP_0_0
+    read: ~
+    next_state: IP_0_0_0
+    write: ~
+    move: ~
+    comment: "'$10: loop"
+  - state: IP_0_0_0
+    read: "!***"
+    next_state: IP_0_0_0_0_0
+    write: ~
+    move: ~
+    comment: match !
+  - state: IP_0_0_0
+    read: _***
+    next_state: IP_0_0_1
+    write: ~
+    move: ~
+    comment: "match \"_\" (else)"
+  - state: IP_0_0_0_0_0
+    read: ~
+    next_state: IP_0_0_0_0_1
+    write: +***
+    move: ~
+    comment: "put A '+'"
+  - state: IP_0_0_0_0_1
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "break '$10"
+  - state: IP_0_0_0_0_2
+    read: ~
+    next_state: IP_0_0_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_0_1
+    read: "*!**"
+    next_state: IP_0_0_1_0_0
+    write: ~
+    move: ~
+    comment: match !
+  - state: IP_0_0_1
+    read: "*_**"
+    next_state: IP_0_0_2
+    write: ~
+    move: ~
+    comment: "match \"_\" (else)"
+  - state: IP_0_0_1_0_0
+    read: ~
+    next_state: IP_0_0_1_0_1
+    write: "*+**"
+    move: ~
+    comment: "put B '+'"
+  - state: IP_0_0_1_0_1
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "break '$10"
+  - state: IP_0_0_1_0_2
+    read: ~
+    next_state: IP_0_0_2
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_0_2
+    read: "**!*"
+    next_state: IP_0_0_2_0_0
+    write: ~
+    move: ~
+    comment: match !
+  - state: IP_0_0_2
+    read: "**_*"
+    next_state: IP_0_0_3
+    write: ~
+    move: ~
+    comment: "match \"_\" (else)"
+  - state: IP_0_0_2_0_0
+    read: ~
+    next_state: IP_0_0_2_0_1
+    write: "**+*"
+    move: ~
+    comment: "put C '+'"
+  - state: IP_0_0_2_0_1
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "break '$10"
+  - state: IP_0_0_2_0_2
+    read: ~
+    next_state: IP_0_0_3
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_0_3
+    read: ~
+    next_state: IP_0_0_4
+    write: "***+"
+    move: ~
+    comment: "put D '+'"
+  - state: IP_0_0_4
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "break '$10"
+  - state: IP_0_0_5
+    read: ~
+    next_state: IP_0_0
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_1
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_1
+    read: ~
+    next_state: STOP
+    write: ~
+    move: ~
+    comment: next ip

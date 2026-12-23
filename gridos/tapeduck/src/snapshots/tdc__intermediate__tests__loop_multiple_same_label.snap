@@ -14,7 +14,7 @@ expression: "(vars, statements)"
     next_state: IP_0_0
     write: ~
     move: ~
-    comment: loop
+    comment: "'l: loop"
   - state: IP_0_0
     read: ~
     next_state: IP_1
@@ -32,7 +32,7 @@ expression: "(vars, statements)"
     next_state: IP_1_0
     write: ~
     move: ~
-    comment: loop
+    comment: "'l: loop"
   - state: IP_1_0
     read: ~
     next_state: IP_2

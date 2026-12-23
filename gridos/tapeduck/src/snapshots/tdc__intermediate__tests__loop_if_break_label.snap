@@ -17,13 +17,13 @@ expression: "(vars, statements)"
     next_state: IP_0_0
     write: ~
     move: ~
-    comment: loop
+    comment: "'l: loop"
   - state: IP_0_0
     read: ~
     next_state: IP_0_0_0
     write: ~
     move: ~
-    comment: loop
+    comment: "'$0: loop"
   - state: IP_0_0_0
     read: ~
     next_state: IP_0_0_0_0
@@ -31,26 +31,50 @@ expression: "(vars, statements)"
     move: ~
     comment: if
   - state: IP_0_0_0_0
+    read: ~
+    next_state: IP_0_0_0_0_0
+    write: ~
+    move: ~
+    comment: "'$5: loop"
+  - state: IP_0_0_0_0_0
     read: O
-    next_state: IP_0_0_0_0_0_0
+    next_state: IP_0_0_0_0_0_0_0
     write: ~
     move: ~
     comment: match O
-  - state: IP_0_0_0_0
+  - state: IP_0_0_0_0_0
     read: _
-    next_state: IP_0_0_0_1
+    next_state: IP_0_0_0_0_1
     write: ~
     move: ~
     comment: "match \"_\" (else)"
-  - state: IP_0_0_0_0_0_0
+  - state: IP_0_0_0_0_0_0_0
     read: ~
     next_state: IP_1
     write: ~
     move: ~
     comment: "break 'l"
-  - state: IP_0_0_0_0_0_1
+  - state: IP_0_0_0_0_0_0_1
     read: ~
     next_state: IP_0_0_0_1
+    write: ~
+    move: ~
+    comment: "break '$5"
+  - state: IP_0_0_0_0_0_0_2
+    read: ~
+    next_state: IP_0_0_0_0_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_0_0_0_1
+    read: ~
+    next_state: IP_0_0_0_1
+    write: ~
+    move: ~
+    comment: "break '$5"
+  - state: IP_0_0_0_0_2
+    read: ~
+    next_state: IP_0_0_0_0
     write: ~
     move: ~
     comment: next ip

@@ -2,7 +2,7 @@ use chumsky::error::Rich;
 use itertools::Itertools as _;
 use std::collections::{HashMap, HashSet};
 
-use crate::parse::{Instruction, MatchArm, Spanned};
+use crate::parse::{IfArm, Instruction, MatchArm, Spanned};
 
 /// A variable declaration
 #[derive(Clone, Debug)]
@@ -39,11 +39,7 @@ pub struct Statement {
 type Result<R> = std::result::Result<R, Rich<'static, char>>;
 
 /// Check the given AST for semantic errors and collect all variables
-fn check<'a>(
-    ast: &'a [Spanned<Instruction>],
-    vars: &mut HashMap<char, Var>,
-    labels: &mut HashSet<&'a str>,
-) -> Result<()> {
+fn check(ast: &[Spanned<Instruction>], vars: &mut HashMap<char, Var>) -> Result<()> {
     for i in ast {
         match &i.0 {
             Instruction::Var {
@@ -76,16 +72,7 @@ fn check<'a>(
                 }
             }
 
-            Instruction::Break { label_ref } | Instruction::Continue { label_ref } => {
-                if let Some(lr) = label_ref
-                    && !labels.contains(lr.as_str())
-                {
-                    return Err(Rich::custom(
-                        i.1,
-                        format!("Label '{lr} does not exist or is not reachable"),
-                    ));
-                }
-            }
+            Instruction::Break { .. } | Instruction::Continue { .. } => {}
 
             Instruction::Clear { var }
             | Instruction::Put { var, .. }
@@ -95,59 +82,37 @@ fn check<'a>(
                 }
             }
 
-            Instruction::Loop {
-                instructions,
-                label,
-            } => {
-                if let Some(l) = label
-                    && !labels.insert(l)
-                {
-                    return Err(Rich::custom(i.1, format!("Duplicate label: '{l}")));
-                }
-
-                check(instructions, vars, labels)?;
-
-                if let Some(l) = label {
-                    labels.remove(l.as_str());
-                }
+            Instruction::Loop { instructions, .. } => {
+                check(instructions, vars)?;
             }
 
             Instruction::While {
                 vars: instr_vars,
                 instructions,
-                label,
                 ..
             } => {
-                if let Some(l) = label
-                    && !labels.insert(l)
-                {
-                    return Err(Rich::custom(i.1, format!("Duplicate label: '{l}")));
-                }
-
                 for var in instr_vars.chars() {
                     if !vars.contains_key(&var) {
                         return Err(Rich::custom(i.1, format!("Unknown variable: {var}")));
                     }
                 }
-
-                check(instructions, vars, labels)?;
-
-                if let Some(l) = label {
-                    labels.remove(l.as_str());
-                }
+                check(instructions, vars)?;
             }
 
             Instruction::If {
-                vars: instr_vars,
-                instructions,
+                arms,
+                else_instructions,
                 ..
             } => {
-                for var in instr_vars.chars() {
-                    if !vars.contains_key(&var) {
-                        return Err(Rich::custom(i.1, format!("Unknown variable: {var}")));
+                for a in arms {
+                    for var in a.vars.chars() {
+                        if !vars.contains_key(&var) {
+                            return Err(Rich::custom(i.1, format!("Unknown variable: {var}")));
+                        }
                     }
+                    check(&a.instructions, vars)?;
                 }
-                check(instructions, vars, labels)?;
+                check(else_instructions, vars)?;
             }
 
             Instruction::Match {
@@ -161,7 +126,7 @@ fn check<'a>(
                     }
                 }
                 for a in arms {
-                    check(&a.instructions, vars, labels)?;
+                    check(&a.instructions, vars)?;
                 }
             }
         }
@@ -278,59 +243,29 @@ fn eval(
             }
 
             Instruction::Break { label_ref } => {
-                let next_state = label_ref
-                    .as_ref()
-                    .and_then(|lr| loop_labels.get(lr))
-                    .map(|&i| loop_end_ip[i].clone())
-                    .or(loop_end_ip.last().cloned());
-                if let Some(next_state) = next_state {
-                    result.push(Statement {
-                        state: make_ip(ip, i),
-                        read: None,
-                        next_state,
-                        write: None,
-                        r#move: None,
-                        comment: if let Some(l) = label_ref {
-                            format!("break '{l}")
-                        } else {
-                            "break".to_string()
-                        },
-                    });
-                    i += 1;
-                } else {
-                    return Err(Rich::custom(
-                        instr.1,
-                        "break can only be used inside a loop",
-                    ));
-                }
+                let next_state = loop_end_ip[loop_labels[label_ref]].clone();
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state,
+                    write: None,
+                    r#move: None,
+                    comment: format!("break '{label_ref}"),
+                });
+                i += 1;
             }
 
             Instruction::Continue { label_ref } => {
-                let next_state = label_ref
-                    .as_ref()
-                    .and_then(|lr| loop_labels.get(lr))
-                    .map(|&i| loop_start_ip[i].clone())
-                    .or(loop_start_ip.last().cloned());
-                if let Some(next_state) = next_state {
-                    result.push(Statement {
-                        state: make_ip(ip, i),
-                        read: None,
-                        next_state,
-                        write: None,
-                        r#move: None,
-                        comment: if let Some(l) = label_ref {
-                            format!("continue '{l}")
-                        } else {
-                            "continue".to_string()
-                        },
-                    });
-                    i += 1;
-                } else {
-                    return Err(Rich::custom(
-                        instr.1,
-                        "continue can only be used inside a loop",
-                    ));
-                }
+                let next_state = loop_start_ip[loop_labels[label_ref]].clone();
+                result.push(Statement {
+                    state: make_ip(ip, i),
+                    read: None,
+                    next_state,
+                    write: None,
+                    r#move: None,
+                    comment: format!("continue '{label_ref}"),
+                });
+                i += 1;
             }
 
             Instruction::Clear { var } => {
@@ -383,7 +318,7 @@ fn eval(
                     next_state: format!("{ipstart}_0"),
                     write: None,
                     r#move: None,
-                    comment: "loop".to_string(),
+                    comment: format!("'{label}: loop"),
                 });
                 loop_start_ip.push(ipstart.clone());
 
@@ -391,9 +326,7 @@ fn eval(
                 loop_end_ip.push(make_ip(ip, i + 1));
 
                 // save index of label on stack
-                if let Some(l) = label {
-                    loop_labels.insert(l.clone(), loop_start_ip.len() - 1);
-                }
+                loop_labels.insert(label.clone(), loop_start_ip.len() - 1);
 
                 ip.push(i);
 
@@ -412,9 +345,7 @@ fn eval(
                 loop_start_ip.pop();
                 loop_end_ip.pop();
 
-                if let Some(l) = label {
-                    loop_labels.remove(l);
-                }
+                loop_labels.remove(label.as_str());
 
                 i += 1;
             }
@@ -432,7 +363,7 @@ fn eval(
                     next_state: format!("{}_0", make_ip(ip, i)),
                     write: None,
                     r#move: None,
-                    comment: "while".to_string(),
+                    comment: format!("'{label}: while"),
                 });
 
                 // add an empty statement to return to when the condition does
@@ -442,7 +373,12 @@ fn eval(
                 ip.push(i);
 
                 let mut body = instructions.clone();
-                body.push((Instruction::Continue { label_ref: None }, instr.1));
+                body.push((
+                    Instruction::Continue {
+                        label_ref: label.clone(),
+                    },
+                    instr.1,
+                ));
 
                 // convert while to loop with nested if and then evaluate it
                 result.extend(eval(
@@ -451,13 +387,25 @@ fn eval(
                             instructions: vec![
                                 (
                                     Instruction::If {
-                                        vars: match_vars.clone(),
-                                        patterns: patterns.clone(),
-                                        instructions: body,
+                                        arms: vec![IfArm {
+                                            vars: match_vars.clone(),
+                                            patterns: patterns.clone(),
+                                            instructions: body,
+                                        }],
+                                        else_instructions: Vec::new(),
+                                        // artificial labels must contain a `$`,
+                                        // because this character cannot be used
+                                        // in user-defined labels
+                                        label: format!("{label}$if"),
                                     },
                                     instr.1,
                                 ),
-                                (Instruction::Break { label_ref: None }, instr.1),
+                                (
+                                    Instruction::Break {
+                                        label_ref: label.clone(),
+                                    },
+                                    instr.1,
+                                ),
                             ],
                             label: label.clone(),
                         },
@@ -477,9 +425,9 @@ fn eval(
             }
 
             Instruction::If {
-                vars: match_vars,
-                patterns,
-                instructions,
+                arms,
+                else_instructions,
+                label,
             } => {
                 // add an empty instruction that marks the start of the if statement
                 result.push(Statement {
@@ -491,19 +439,70 @@ fn eval(
                     comment: "if".to_string(),
                 });
 
-                // add an empty statement to return to if the condition does not
-                // match
+                // add an empty statement to return to
                 let ipend = make_ip(ip, i + 1);
 
                 ip.push(i);
+
+                // Generate instructions for all arms. Group by consecutive arms
+                // with the same vars to reduce the number of match statements
+                // and thus the number of else branches. Don't group arms that
+                // are not consecutive even if they use the same vars because
+                // this might break the program flow.
+                let mut instructions = Vec::new();
+                for group in arms.chunk_by(|a, b| a.vars == b.vars) {
+                    let mut seen_patterns = HashSet::new();
+                    let ma = group
+                        .iter()
+                        .filter_map(|a| {
+                            let mut body = a.instructions.clone();
+                            body.push((
+                                Instruction::Break {
+                                    label_ref: label.clone(),
+                                },
+                                instr.1,
+                            ));
+
+                            let patterns = a
+                                .patterns
+                                .iter()
+                                .filter(|&p| seen_patterns.insert(p))
+                                .cloned()
+                                .collect::<Vec<_>>();
+                            if patterns.is_empty() {
+                                None
+                            } else {
+                                Some(MatchArm {
+                                    patterns,
+                                    instructions: body,
+                                })
+                            }
+                        })
+                        .collect::<Vec<_>>();
+
+                    instructions.push((
+                        Instruction::Match {
+                            vars: group[0].vars.clone(),
+                            arms: ma,
+                        },
+                        instr.1,
+                    ));
+                }
+
+                // add else arm
+                instructions.extend(else_instructions.clone());
+                instructions.push((
+                    Instruction::Break {
+                        label_ref: label.clone(),
+                    },
+                    instr.1,
+                ));
+
                 result.extend(eval(
                     &[(
-                        Instruction::Match {
-                            vars: match_vars.to_owned(),
-                            arms: vec![MatchArm {
-                                patterns: patterns.clone(),
-                                instructions: instructions.clone(),
-                            }],
+                        Instruction::Loop {
+                            instructions,
+                            label: label.clone(),
                         },
                         instr.1,
                     )],
@@ -514,6 +513,7 @@ fn eval(
                     loop_end_ip,
                     loop_labels,
                 )?);
+
                 ip.pop();
 
                 i += 1;
@@ -653,7 +653,7 @@ pub fn to_intermediate(
     ast: &[Spanned<Instruction>],
 ) -> Result<(HashMap<char, Var>, Vec<Statement>)> {
     let mut vars = HashMap::new();
-    check(ast, &mut vars, &mut HashSet::new())?;
+    check(ast, &mut vars)?;
 
     let mut statements = Vec::new();
     statements.push(Statement {
@@ -729,17 +729,78 @@ mod tests {
     }
 
     #[test]
-    fn r#if_empty() {
+    fn if_empty() {
         let (vars, statements) =
             to_intermediate_testable(r#"var A: "O_"; if A == "O" {}"#).unwrap();
         assert_yaml_snapshot!((vars, statements));
     }
 
     #[test]
-    fn r#if_multihead() {
+    fn if_multihead() {
         let (vars, statements) = to_intermediate_testable(
             r#"var A: "PO_"; var B: "PO_" @ B; if AB == "OP" { put A 'P'; put B 'O'; }
             if BA == "OP" { put A 'O'; put B 'P'; } "#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn if_else() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "O_"; if A == "O" { clear A; } else { put A 'O'; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn if_else_if() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "+."; var B: "+."; if A == "!" { put A '+'; }
+            else if B == "!" { put B '+'; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn if_else_if_overlapping_patterns() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "ab"; if A == "a" { right A; } else if A == "a" | "b" { left A; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn if_else_if_twice() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "+."; var B: "+."; var C: "+.";
+            if A == "!" { put A '+'; } else if B == "!" { put B '+'; }
+            else if C == "!" { put C '+'; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn if_else_else() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "+."; var B: "+."; var C: "+.";
+            if A == "!" { put A '+'; } else if B == "!" { put B '+'; }
+            else { put C '+'; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn if_else_if_twice_else() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "+."; var B: "+."; var C: "+."; var D: "+.";
+            if A == "!" { put A '+'; } else if B == "!" { put B '+'; }
+            else if C == "!" { put C '+'; } else { put D '+'; }"#,
         )
         .unwrap();
         assert_yaml_snapshot!((vars, statements));
@@ -842,14 +903,6 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_label() {
-        let Err(e) = to_intermediate_testable("'m: loop { 'm: loop { break 'm; } }") else {
-            panic!("error expected")
-        };
-        assert_eq!(e.to_string(), "Duplicate label: 'm");
-    }
-
-    #[test]
     fn unknown_var() {
         for src in [
             "left A;",
@@ -868,37 +921,6 @@ mod tests {
             };
             assert_eq!(e.to_string(), "Unknown variable: A");
         }
-    }
-
-    #[test]
-    fn toplevel_break_continue() {
-        let Err(e) = to_intermediate_testable("break;") else {
-            panic!("error expected")
-        };
-        assert_eq!(e.to_string(), "break can only be used inside a loop");
-
-        let Err(e) = to_intermediate_testable("continue;") else {
-            panic!("error expected")
-        };
-        assert_eq!(e.to_string(), "continue can only be used inside a loop");
-
-        let Err(e) = to_intermediate_testable(r#"var A: "P_"; if A == "_" { continue; }"#) else {
-            panic!("error expected")
-        };
-        assert_eq!(e.to_string(), "continue can only be used inside a loop");
-    }
-
-    #[test]
-    fn unknown_label() {
-        let Err(e) = to_intermediate_testable("loop { break 'm; }") else {
-            panic!("error expected")
-        };
-        assert_eq!(e.to_string(), "Label 'm does not exist or is not reachable");
-
-        let Err(e) = to_intermediate_testable("'m: loop { break; } loop { break 'm; }") else {
-            panic!("error expected")
-        };
-        assert_eq!(e.to_string(), "Label 'm does not exist or is not reachable");
     }
 
     #[test]

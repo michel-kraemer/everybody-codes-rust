@@ -1,9 +1,23 @@
-use std::fmt::{Display, Formatter};
+use std::{
+    cell::Cell,
+    fmt::{Display, Formatter},
+    rc::Rc,
+};
 
-use chumsky::{input::ValueInput, prelude::*};
+use chumsky::{
+    input::{MapExtra, ValueInput},
+    prelude::*,
+};
 
 pub type Span = SimpleSpan;
 pub type Spanned<T> = (T, Span);
+
+#[derive(Default)]
+pub struct Context {
+    loop_labels: Vec<String>,
+}
+
+type Extra<'a> = extra::Full<Rich<'a, Token>, (), Context>;
 
 /// An operator token
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,6 +45,7 @@ pub enum Token {
     Loop,
     While,
     If,
+    Else,
     Match,
     Id(char),
     Str(String),
@@ -57,6 +72,7 @@ impl Display for Token {
             Token::Loop => write!(f, "loop"),
             Token::While => write!(f, "while"),
             Token::If => write!(f, "if"),
+            Token::Else => write!(f, "else"),
             Token::Match => write!(f, "match"),
             Token::Id(id) => write!(f, "{id}"),
             Token::Str(str) => write!(f, "{str}"),
@@ -95,10 +111,10 @@ pub enum Instruction {
         vars: String,
     },
     Break {
-        label_ref: Option<String>,
+        label_ref: String,
     },
     Continue {
-        label_ref: Option<String>,
+        label_ref: String,
     },
     Clear {
         var: char,
@@ -113,23 +129,37 @@ pub enum Instruction {
     },
     Loop {
         instructions: Vec<Spanned<Instruction>>,
-        label: Option<String>,
+        label: String,
     },
     While {
         vars: String,
         patterns: Vec<String>,
         instructions: Vec<Spanned<Instruction>>,
-        label: Option<String>,
+        label: String,
     },
     If {
-        vars: String,
-        patterns: Vec<String>,
-        instructions: Vec<Spanned<Instruction>>,
+        arms: Vec<IfArm>,
+        else_instructions: Vec<Spanned<Instruction>>,
+        label: String,
     },
     Match {
         vars: String,
         arms: Vec<MatchArm>,
     },
+}
+
+/// An arm of an `if` statement
+#[derive(Clone, Debug)]
+#[cfg_attr(test, derive(serde::Serialize))]
+pub struct IfArm {
+    /// The variables to compare
+    pub vars: String,
+
+    /// The patterns to match against
+    pub patterns: Vec<String>,
+
+    /// The instructions to execute if the patterns match
+    pub instructions: Vec<Spanned<Instruction>>,
 }
 
 /// An arm of a `match` statement
@@ -212,6 +242,7 @@ pub fn lexer<'a>() -> impl Parser<'a, &'a str, Vec<Spanned<Token>>, extra::Err<R
         text::ascii::keyword("loop").to(Token::Loop),
         text::ascii::keyword("while").to(Token::While),
         text::ascii::keyword("if").to(Token::If),
+        text::ascii::keyword("else").to(Token::Else),
         text::ascii::keyword("match").to(Token::Match),
     ));
 
@@ -244,11 +275,71 @@ pub fn lexer<'a>() -> impl Parser<'a, &'a str, Vec<Spanned<Token>>, extra::Err<R
         .padded_by(skip)
 }
 
-pub fn parser<'a, I>()
--> impl Parser<'a, I, Vec<Spanned<Instruction>>, extra::Err<Rich<'a, Token, Span>>>
+fn new_label<'a, I>(
+    label: Option<String>,
+    next_loop_label: &Rc<Cell<u64>>,
+    e: &mut MapExtra<'a, '_, I, extra::Full<Rich<'a, Token>, (), Context>>,
+) -> Result<Vec<String>, <Extra<'a> as extra::ParserExtra<'a, I>>::Error>
 where
     I: ValueInput<'a, Token = Token, Span = Span>,
 {
+    let new_label = label.unwrap_or_else(|| {
+        let l = next_loop_label.get();
+        // artificial labels must contain a `$`, because this character cannot
+        // be used in user-defined labels
+        let r = format!("${l}");
+        next_loop_label.set(l + 1);
+        r
+    });
+
+    if e.ctx().loop_labels.contains(&new_label) {
+        return Err(Rich::custom(
+            e.span(),
+            format!("Duplicate label: '{new_label}"),
+        ));
+    }
+
+    let mut new_loop_labels = e.ctx().loop_labels.clone();
+    new_loop_labels.push(new_label);
+    Ok(new_loop_labels)
+}
+
+fn check_label<'a, I>(
+    label_ref: Option<String>,
+    e: &mut MapExtra<'a, '_, I, extra::Full<Rich<'a, Token>, (), Context>>,
+    token_name: &str,
+) -> Result<String, <Extra<'a> as extra::ParserExtra<'a, I>>::Error>
+where
+    I: ValueInput<'a, Token = Token, Span = Span>,
+{
+    Ok(match label_ref {
+        Some(lr) => {
+            if !e.ctx().loop_labels.contains(&lr) {
+                return Err(Rich::custom(
+                    e.span(),
+                    format!("Label '{lr} does not exist or is not reachable"),
+                ));
+            }
+            lr
+        }
+        None => match e.ctx().loop_labels.last() {
+            Some(last) => last.clone(),
+            None => {
+                return Err(Rich::custom(
+                    e.span(),
+                    format!("{token_name} can only be used inside a loop"),
+                ));
+            }
+        },
+    })
+}
+
+pub fn parser<'a, I>() -> impl Parser<'a, I, Vec<Spanned<Instruction>>, Extra<'a>>
+where
+    I: ValueInput<'a, Token = Token, Span = Span>,
+{
+    let next_loop_label: Rc<Cell<u64>> = Rc::new(Cell::new(0));
+
     let id = select! { Token::Id(v) => v };
     let string = select! { Token::Str(s) => s };
     let char_ = select! { Token::Char(c) => c };
@@ -291,12 +382,18 @@ where
     let break_ = just(Token::Break)
         .ignored()
         .then(label_ref.or_not())
-        .map_with(|(_, label_ref), e| (Instruction::Break { label_ref }, e.span()));
+        .try_map_with(|(_, label_ref), e| {
+            let label_ref = check_label(label_ref, e, "break")?;
+            Ok((Instruction::Break { label_ref }, e.span()))
+        });
 
     let continue_ = just(Token::Continue)
         .ignored()
         .then(label_ref.or_not())
-        .map_with(|(_, label_ref), e| (Instruction::Continue { label_ref }, e.span()));
+        .try_map_with(|(_, label_ref), e| {
+            let label_ref = check_label(label_ref, e, "continue")?;
+            Ok((Instruction::Continue { label_ref }, e.span()))
+        });
 
     let clear = just(Token::Clear)
         .ignore_then(id)
@@ -359,17 +456,24 @@ where
             .repeated()
             .collect();
 
+        let loop_next_loop_label = Rc::clone(&next_loop_label);
         let loop_ = label
             .or_not()
+            .try_map_with(move |label, e| new_label(label, &loop_next_loop_label, e))
             .then_ignore(just(Token::Loop))
             .then_ignore(just(Token::Punct('{')))
-            .then(block.clone())
+            .then_with_ctx(map_ctx(
+                |loop_labels: &Vec<String>| Context {
+                    loop_labels: loop_labels.clone(),
+                },
+                block.clone(),
+            ))
             .then_ignore(just(Token::Punct('}')))
-            .map_with(|(label, instrs), e| {
+            .map_with(|(mut loop_labels, instrs), e| {
                 (
                     Instruction::Loop {
                         instructions: instrs,
-                        label,
+                        label: loop_labels.pop().unwrap(),
                     },
                     e.span(),
                 )
@@ -377,27 +481,35 @@ where
 
         let patterns = string.separated_by(just(Token::Op(Operator::Or))).collect();
 
+        let while_next_loop_label = Rc::clone(&next_loop_label);
         let while_ = label
             .or_not()
+            .try_map_with(move |label, e| new_label(label, &while_next_loop_label, e))
             .then_ignore(just(Token::While))
             .then(id.repeated().at_least(1).collect::<String>())
             .then_ignore(just(Token::Op(Operator::Equals)))
             .then(patterns.clone())
             .then_ignore(just(Token::Punct('{')))
-            .then(block.clone())
+            .then_with_ctx(map_ctx(
+                |((loop_labels, _), _): &((Vec<String>, String), Vec<String>)| Context {
+                    loop_labels: loop_labels.clone(),
+                },
+                block.clone(),
+            ))
             .then_ignore(just(Token::Punct('}')))
-            .map_with(|(((label, vars), patterns), instrs), e| {
+            .map_with(|(((mut loop_labels, vars), patterns), instrs), e| {
                 (
                     Instruction::While {
                         vars,
                         patterns,
                         instructions: instrs,
-                        label,
+                        label: loop_labels.pop().unwrap(),
                     },
                     e.span(),
                 )
             });
 
+        let if_next_loop_label = Rc::clone(&next_loop_label);
         let if_ = just(Token::If)
             .ignore_then(id.repeated().at_least(1).collect::<String>())
             .then_ignore(just(Token::Op(Operator::Equals)))
@@ -405,15 +517,35 @@ where
             .then_ignore(just(Token::Punct('{')))
             .then(block.clone())
             .then_ignore(just(Token::Punct('}')))
-            .map_with(|((vars, patterns), instrs), e| {
-                (
+            .map(|((vars, patterns), instrs)| IfArm {
+                vars,
+                patterns,
+                instructions: instrs,
+            })
+            .separated_by(just(Token::Else))
+            .at_least(1)
+            .collect::<Vec<_>>()
+            .then(
+                just(Token::Else)
+                    .ignore_then(just(Token::Punct('{')))
+                    .ignore_then(block.clone())
+                    .then_ignore(just(Token::Punct('}')))
+                    .or_not(),
+            )
+            .try_map_with(move |(arms, else_instructions), e| {
+                let l = if_next_loop_label.get();
+                // artificial labels must contain a `$`, because this character
+                // cannot be used in user-defined labels
+                let label = format!("${l}");
+                if_next_loop_label.set(l + 1);
+                Ok((
                     Instruction::If {
-                        vars,
-                        patterns,
-                        instructions: instrs,
+                        arms,
+                        else_instructions: else_instructions.unwrap_or_default(),
+                        label,
                     },
                     e.span(),
-                )
+                ))
             });
 
         let match_arm = patterns
@@ -610,6 +742,13 @@ pub mod tests {
     }
 
     #[test]
+    fn lexer_else() {
+        let src = r#"if A == "!" { put A '+'; } else { put A '.'; }"#;
+        let tokens = lexer().parse(src).unwrap();
+        assert_yaml_snapshot!(tokens);
+    }
+
+    #[test]
     fn lexer_loop_if_continue() {
         let src = r#"loop{ if A == "_" { continue; } down A; break;}"#;
         let tokens = lexer().parse(src).unwrap();
@@ -686,6 +825,13 @@ pub mod tests {
     }
 
     #[test]
+    fn parser_loop_multiple_same_label() {
+        let src = r#"'l: loop { break 'l; } 'l: loop { break 'l; }"#;
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
     fn parser_while() {
         let src = r#"var A: "+_"; while A == "+" { clear A; up A; }"#;
         let instructions = parse_str(src).unwrap();
@@ -710,6 +856,48 @@ pub mod tests {
     #[test]
     fn parser_if() {
         let src = r#"var A: "+_@"; if A == "+" | "@" { clear A; up A; }"#;
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_if_else() {
+        let src = r#"var A: "+."; if A == "!" { put A '+'; } else { put A '.'; }"#;
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_if_else_if() {
+        let src = r#"var A: "+."; var B: "+."; if A == "!" { put A '+'; }
+        else if B == "!" { put B '+'; }"#;
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_if_else_if_twice() {
+        let src = r#"var A: "+."; var B: "+."; var C: "+.";
+        if A == "!" { put A '+'; } else if B == "!" { put B '+'; }
+        else if C == "!" { put C '+'; }"#;
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_if_else_else() {
+        let src = r#"var A: "+."; var B: "+."; var C: "+.";
+        if A == "!" { put A '+'; } else if B == "!" { put B '+'; }
+        else { put C '+'; }"#;
+        let instructions = parse_str(src).unwrap();
+        assert_yaml_snapshot!(instructions);
+    }
+
+    #[test]
+    fn parser_if_else_if_twice_else() {
+        let src = r#"var A: "+."; var B: "+."; var C: "+."; var D: "+.";
+        if A == "!" { put A '+'; } else if B == "!" { put B '+'; }
+        else if C == "!" { put C '+'; } else { put D '+'; }"#;
         let instructions = parse_str(src).unwrap();
         assert_yaml_snapshot!(instructions);
     }
@@ -786,5 +974,50 @@ pub mod tests {
                 "Wildcard characters ('*' or '!') cannot be printed."
             );
         }
+    }
+
+    #[test]
+    fn duplicate_label() {
+        let Err(e) = parse_str("'m: loop { 'm: loop { break 'm; } }") else {
+            panic!("error expected")
+        };
+        assert_eq!(e[0].to_string(), "Duplicate label: 'm");
+    }
+
+    #[test]
+    fn toplevel_break_continue() {
+        let Err(e) = parse_str("break;") else {
+            panic!("error expected")
+        };
+        assert_eq!(e[0].to_string(), "break can only be used inside a loop");
+
+        let Err(e) = parse_str("continue;") else {
+            panic!("error expected")
+        };
+        assert_eq!(e[0].to_string(), "continue can only be used inside a loop");
+
+        let Err(e) = parse_str(r#"var A: "P_"; if A == "_" { continue; }"#) else {
+            panic!("error expected")
+        };
+        assert_eq!(e[0].to_string(), "continue can only be used inside a loop");
+    }
+
+    #[test]
+    fn unknown_label() {
+        let Err(e) = parse_str("loop { break 'm; }") else {
+            panic!("error expected")
+        };
+        assert_eq!(
+            e[0].to_string(),
+            "Label 'm does not exist or is not reachable"
+        );
+
+        let Err(e) = parse_str("'m: loop { break; } loop { break 'm; }") else {
+            panic!("error expected")
+        };
+        assert_eq!(
+            e[0].to_string(),
+            "Label 'm does not exist or is not reachable"
+        );
     }
 }

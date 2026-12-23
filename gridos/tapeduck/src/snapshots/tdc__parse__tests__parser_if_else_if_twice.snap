@@ -1,0 +1,62 @@
+---
+source: src/parse.rs
+expression: instructions
+---
+- - Var:
+      var: A
+      values: +.
+      start_at: A
+  - start: 0
+    end: 11
+    context: ~
+- - Var:
+      var: B
+      values: +.
+      start_at: A
+  - start: 13
+    end: 24
+    context: ~
+- - Var:
+      var: C
+      values: +.
+      start_at: A
+  - start: 26
+    end: 37
+    context: ~
+- - If:
+      arms:
+        - vars: A
+          patterns:
+            - "!"
+          instructions:
+            - - Put:
+                  var: A
+                  c: +
+              - start: 61
+                end: 70
+                context: ~
+        - vars: B
+          patterns:
+            - "!"
+          instructions:
+            - - Put:
+                  var: B
+                  c: +
+              - start: 93
+                end: 102
+                context: ~
+        - vars: C
+          patterns:
+            - "!"
+          instructions:
+            - - Put:
+                  var: C
+                  c: +
+              - start: 133
+                end: 142
+                context: ~
+      else_instructions: []
+      label: $8
+  - start: 47
+    end: 145
+    context: ~

@@ -1,0 +1,26 @@
+---
+source: src/parse.rs
+expression: instructions
+---
+- - Loop:
+      instructions:
+        - - Break:
+              label_ref: l
+          - start: 11
+            end: 19
+            context: ~
+      label: l
+  - start: 0
+    end: 22
+    context: ~
+- - Loop:
+      instructions:
+        - - Break:
+              label_ref: l
+          - start: 34
+            end: 42
+            context: ~
+      label: l
+  - start: 23
+    end: 45
+    context: ~

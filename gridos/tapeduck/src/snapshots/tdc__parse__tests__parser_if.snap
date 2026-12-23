@@ -10,21 +10,24 @@ expression: instructions
     end: 12
     context: ~
 - - If:
-      vars: A
-      patterns:
-        - +
-        - "@"
-      instructions:
-        - - Clear:
-              var: A
-          - start: 34
-            end: 41
-            context: ~
-        - - Up:
-              vars: A
-          - start: 43
-            end: 47
-            context: ~
+      arms:
+        - vars: A
+          patterns:
+            - +
+            - "@"
+          instructions:
+            - - Clear:
+                  var: A
+              - start: 34
+                end: 41
+                context: ~
+            - - Up:
+                  vars: A
+              - start: 43
+                end: 47
+                context: ~
+      else_instructions: []
+      label: $4
   - start: 14
     end: 50
     context: ~

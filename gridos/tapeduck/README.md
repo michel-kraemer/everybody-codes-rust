@@ -283,6 +283,18 @@ if AB == ".." | "##" {
 }
 ```
 
+If statements support arbitrary combinations of `else if` and `else` branches:
+
+```
+if A == "@" {
+  right A;
+} else if B == "@" {
+  right B;
+} else {
+  left AB;
+}
+```
+
 #### Matching
 
 A match statement allows you to conditionally run instructions based on the contents of one or more variables. In contrast to simple [if statements](#if-statements), `match` allows you to specify multiple conditions and corresponding instructions.

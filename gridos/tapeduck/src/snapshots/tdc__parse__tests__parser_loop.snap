@@ -18,11 +18,11 @@ expression: instructions
             end: 29
             context: ~
         - - Break:
-              label_ref: ~
+              label_ref: $0
           - start: 31
             end: 36
             context: ~
-      label: ~
+      label: $0
   - start: 13
     end: 39
     context: ~

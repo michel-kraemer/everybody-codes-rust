@@ -1,0 +1,98 @@
+---
+source: src/intermediate.rs
+expression: "(vars, statements)"
+---
+- - - A
+    - index: 0
+      values: ab
+      start_at: A
+- - state: START
+    read: ~
+    next_state: IP_0
+    write: ~
+    move: ~
+    comment: start
+  - state: IP_0
+    read: ~
+    next_state: IP_0_0
+    write: ~
+    move: ~
+    comment: if
+  - state: IP_0_0
+    read: ~
+    next_state: IP_0_0_0
+    write: ~
+    move: ~
+    comment: "'$6: loop"
+  - state: IP_0_0_0
+    read: a
+    next_state: IP_0_0_0_0_0
+    write: ~
+    move: ~
+    comment: match a
+  - state: IP_0_0_0
+    read: b
+    next_state: IP_0_0_0_1_0
+    write: ~
+    move: ~
+    comment: match b
+  - state: IP_0_0_0_0_0
+    read: ~
+    next_state: IP_0_0_0_0_1
+    write: ~
+    move: R
+    comment: right A
+  - state: IP_0_0_0_0_1
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "break '$6"
+  - state: IP_0_0_0_0_2
+    read: ~
+    next_state: IP_0_0_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_0_0_1_0
+    read: ~
+    next_state: IP_0_0_0_1_1
+    write: ~
+    move: L
+    comment: left A
+  - state: IP_0_0_0_1_1
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "break '$6"
+  - state: IP_0_0_0_1_2
+    read: ~
+    next_state: IP_0_0_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_0_1
+    read: ~
+    next_state: IP_0_1
+    write: ~
+    move: ~
+    comment: "break '$6"
+  - state: IP_0_0_2
+    read: ~
+    next_state: IP_0_0
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_0_1
+    read: ~
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: next ip
+  - state: IP_1
+    read: ~
+    next_state: STOP
+    write: ~
+    move: ~
+    comment: next ip

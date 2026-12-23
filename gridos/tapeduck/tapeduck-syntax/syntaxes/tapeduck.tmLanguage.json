@@ -34,7 +34,7 @@
 		"keywords": {
 			"patterns": [{
 				"name": "keyword.control.tapeduck",
-				"match": "\\b(if|while|loop|match|break|continue|left|right|up|down|put|print|var|clear)\\b"
+				"match": "\\b(if|else|while|loop|match|break|continue|left|right|up|down|put|print|var|clear)\\b"
 			}]
 		},
 		"labels": {
