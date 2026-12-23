@@ -353,6 +353,7 @@ fn remove_noop_states(statements: &mut Vec<Statement>) {
         } else if statements[i].read.is_none()
             && statements[i].write.is_none()
             && statements[i].r#move.is_none()
+            && statements[i].next_state != statements[i].state
         {
             // remove noop state
             remove[i] = true;
