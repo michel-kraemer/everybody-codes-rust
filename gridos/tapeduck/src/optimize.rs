@@ -339,16 +339,16 @@ fn remove_noop_states(statements: &mut Vec<Statement>) {
             // unreachable and should be removed.
             remove[i] = true;
 
-            if let Some(succ) = successors[i]
-                && seen[succ]
-            {
+            if let Some(succ) = successors[i] {
                 // remove from predecessor
                 predecessors[succ].retain(|&j| j != i);
                 successors[i] = None;
 
-                // visit successor again
-                seen[succ] = false;
-                queue.push_back(succ);
+                if seen[succ] {
+                    // visit successor again
+                    seen[succ] = false;
+                    queue.push_back(succ);
+                }
             }
         } else if statements[i].read.is_none()
             && statements[i].write.is_none()
