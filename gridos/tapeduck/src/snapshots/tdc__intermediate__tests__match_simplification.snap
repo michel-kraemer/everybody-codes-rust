@@ -23,11 +23,23 @@ expression: "(vars, statements)"
     move: ~
     comment: match _!
   - state: IP_0
+    read: "!!"
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"!!\" (else)"
+  - state: IP_0
     read: "!_"
     next_state: IP_1
     write: ~
     move: ~
     comment: "match \"!_\" (else)"
+  - state: IP_0
+    read: __
+    next_state: IP_1
+    write: ~
+    move: ~
+    comment: "match \"__\" (else)"
   - state: IP_0_0_0
     read: ~
     next_state: IP_0_0_1

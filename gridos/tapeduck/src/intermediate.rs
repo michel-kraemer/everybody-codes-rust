@@ -576,14 +576,10 @@ fn eval(
 
                 // simplify var_values
                 for (uv, vv) in used_values.iter().zip(var_values.iter_mut()) {
-                    if uv.len() == 1 {
-                        if uv.contains(&'_') {
-                            vv.clear();
-                            vv.push('!');
-                        } else if uv.contains(&'!') {
-                            vv.clear();
-                            vv.push('_');
-                        }
+                    if uv.len() == 1 && (uv.contains(&'_') || uv.contains(&'!')) {
+                        vv.clear();
+                        vv.push('!');
+                        vv.push('_');
                     }
                 }
 
@@ -749,6 +745,16 @@ mod tests {
     fn if_else() {
         let (vars, statements) = to_intermediate_testable(
             r#"var A: "O_"; if A == "O" { clear A; } else { put A 'O'; }"#,
+        )
+        .unwrap();
+        assert_yaml_snapshot!((vars, statements));
+    }
+
+    #[test]
+    fn if_else_coverage() {
+        let (vars, statements) = to_intermediate_testable(
+            r#"var A: "_a"; var B: "_a";
+            if AB == "a_" { up A; } else { down A; }"#,
         )
         .unwrap();
         assert_yaml_snapshot!((vars, statements));
