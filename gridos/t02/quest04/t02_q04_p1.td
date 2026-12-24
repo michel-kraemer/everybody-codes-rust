@@ -9,7 +9,7 @@ loop {
     down B;
   }
 
-  # move A and B down until for as many steps as there are plain symbols
+  # move A and B down for as many steps as there are plain symbols
   down A;
   while A == "|" {
     down AB;
