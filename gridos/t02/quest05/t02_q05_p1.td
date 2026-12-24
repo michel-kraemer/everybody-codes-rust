@@ -4,10 +4,10 @@ var R: "";
 var T: "";
 var B: "";
 
-down B;
-up T;
 left L;
 right R;
+up T;
+down B;
 
 # trace path
 loop {
