@@ -12,10 +12,10 @@ while S == "!" {
 }
 
 # create cursor
-down B;
-up T;
 left L;
 right R;
+up T;
+down B;
 
 'outer: loop {
   # check if we found an exit
