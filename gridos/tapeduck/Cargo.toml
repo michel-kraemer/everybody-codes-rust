@@ -1,6 +1,6 @@
 [package]
 name = "tdc"
-version = "1.0.0"
+version = "1.1.0"
 description = "The Tapeduck compiler"
 authors = ["Michel Kraemer <michel@undercouch.de>"]
 repository = "https://github.com/michel-kraemer/everybody-codes-rust/"
