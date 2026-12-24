@@ -4,7 +4,7 @@ var D: "" @ D;
 loop {
   put D '_';
   if A == "_" {
-    put A '#';
+    print A "@";
     break;
   }
   put D '#';

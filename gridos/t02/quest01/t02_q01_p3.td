@@ -11,7 +11,7 @@ var Y: "_" @ D;
 loop {
   put D '_';
   if A == "_" {
-    put A '#';
+    print A "@";
     break;
   }
   put D '#';
@@ -28,7 +28,8 @@ while A == "!" {
 loop {
   put C '_';
   if B == "_" {
-    put B '#';
+    put B '@';
+    down B;
     break;
   }
   put C '#';
