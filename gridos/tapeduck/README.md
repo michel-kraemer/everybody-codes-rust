@@ -10,8 +10,6 @@ In general, Tapeduck makes it slightly easier to solve GridOS quests, but there 
 
 - Also, even though the compiler has an optional optimization stage, **the generated code will never be able to compete with handwritten solutions** (in fact the non-optimized code is extremely verbose and slow). This is not and has never been the goal of the project. Instead, I developed Tapeduck out of curiosity (I love compiler construction!) and to be able to solve the GridOS quests quicker and in a more readable language.
 
-- **The project is in a very early stage.** Expect bugs, and expect things to break or fail. PRs (non-AI-based) are welcome of course! See the [contributing](#contributing) section below.
-
 ## Example
 
 The following Tapeduck script generates GridOS instructions to solve the sample quest from the [tutorial](https://everybody.codes/gridos/tutorial):
