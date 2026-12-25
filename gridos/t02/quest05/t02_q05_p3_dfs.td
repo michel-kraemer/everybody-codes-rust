@@ -1,5 +1,5 @@
-# This variant does not need a separate stack. The directions taken are written
-# directly into the grid. It requires fewer steps but more rules because the
+# Similar to `t02_q05_p3_dfs_stack.td` but the directions taken are written
+# directly into the grid. This requires fewer steps but more rules because the
 # alphabet of the LRTB heads is larger.
 
 var A: "";
